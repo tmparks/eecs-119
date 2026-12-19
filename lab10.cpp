@@ -1,4 +1,4 @@
-//* Write a C++20 program for the instructions in the file lab09.md
+//* Write a C++20 program for the instructions in the file lab10.md
 //* and follow the guidelines in the file style-cpp.md
 
 #include <algorithm>
