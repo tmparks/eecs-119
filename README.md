@@ -73,3 +73,7 @@ All C++ code was generated entirely by artificial intelligence.
   [py](lab09.py)
   rs
   [cpp](lab09.cpp)
+* [Programming Assignment 10:](lab10.md)
+  [py](lab10.py)
+  rs
+  [cpp](lab10.cpp)
