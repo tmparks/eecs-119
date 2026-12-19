@@ -132,6 +132,9 @@ def city_2_opt(tour, dist):
                     (tour[i-1], tour[j-1]) = (c2, c1)  # swap
                     improved = True
                     c1 = tour[i-1]
+                    break  # start over after making an improvement
+            if improved:
+                break  # start over after making an improvement
     return tour
 
 
@@ -158,6 +161,9 @@ def link_2_opt(tour, dist):
                     tour[i:j] = reversed(tour[i:j])
                     improved = True
                     c1 = tour[i]
+                    break  # start over after making an improvement
+            if improved:
+                break  # start over after making an improvement
     return tour
 
 
@@ -218,6 +224,11 @@ def link_3_opt(tour, dist):
                     c1 = tour[i]
                     c2 = tour[j-1]
                     c3 = tour[j]
+                    break  # start over after making an improvement
+                if improved:
+                    break  # start over after making an improvement
+            if improved:
+                break  # start over after making an improvement
     return tour
 
 
