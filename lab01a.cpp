@@ -1,28 +1,28 @@
 // Programming Assignment 1: Part One
 
+#include <iomanip>
 #include <iostream>
-#include <iomanip>      // for std::setprecision
 
-int main() {
-    const double large_value = 1E12;
-    double sum1 = large_value; // Initialize with the large value
-    double sum2 = 0.0;         // Initialize the second sum
+auto main() -> int {
+    constexpr double large_value = 1.0E12;
+    constexpr int iteration_count = 1000;
+    constexpr int output_precision = 15;
 
-    // Compute the first sum
-    for (int i = 1; i <= 1000; ++i) {
-        sum1 += 1.0 / i;
+    double sum1 = large_value;
+    double sum2 = 0.0;
+
+    for (int i = 1; i <= iteration_count; ++i) {
+        sum1 += 1.0 / static_cast<double>(i);
     }
-    sum1 -= large_value; // Subtract the large value at the end
+    sum1 -= large_value;
 
-    // Compute the second sum
-    for (int i = 1; i <= 1000; ++i) {
-        sum2 += 1.0 / i;
+    for (int i = 1; i <= iteration_count; ++i) {
+        sum2 += 1.0 / static_cast<double>(i);
     }
 
-    // Output the results with high precision
-    std::cout << std::setprecision(15); // Set precision for better visibility
-    std::cout << "Sum 1: " << sum1 << std::endl;
-    std::cout << "Sum 2: " << sum2 << std::endl;
+    std::cout << std::setprecision(output_precision);
+    std::cout << "Sum 1: " << sum1 << '\n';
+    std::cout << "Sum 2: " << sum2 << '\n';
 
     return 0;
 }
