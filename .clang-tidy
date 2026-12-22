@@ -6,8 +6,12 @@ WarningsAsErrors: '*'
 HeaderFilterRegex: '.*'
 
 Checks:
-  - -* # Disable default checks.
+  - bugprone-*
   - cppcoreguidelines-*
-# Disable some checks by choice.
-  - -cppcoreguidelines-avoid-magic-numbers
+  - misc-*
+  - modernize-*
+  - performance-*
+  - portability-*
+  - readability-*
+
 ...
