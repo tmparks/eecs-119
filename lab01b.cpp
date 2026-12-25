@@ -1,43 +1,44 @@
 // Programming Assignment 1: Part Two
 
-#include <iostream>
+#include <cstddef>
+#include <functional>
 #include <fstream>
-#include <limits>
-#include <vector>       // For std::vector
-#include <algorithm>    // For std::sort
+#include <iostream>
+#include <algorithm>
+#include <vector>
 
-int main() {
-    std::ifstream inputFile("lab01b.txt");
-    if (!inputFile) {
-        std::cerr << "Error opening file." << std::endl;
+auto main() -> int {
+    constexpr int minimum_number_count = 2;
+
+    std::ifstream input_file("lab01b.txt");
+    if (!input_file) {
+        std::cerr << "Error opening file.\n";
         return 1;
     }
 
-    int n;
-    inputFile >> n; // Read the number of elements
-    if (n < 2) {
-        std::cerr << "There must be at least two numbers in the sequence." << std::endl;
+    int number_count = 0;
+    input_file >> number_count;
+    if (number_count < minimum_number_count) {
+        std::cerr << "There must be at least two numbers in the sequence.\n";
         return 1;
     }
 
-    std::vector<int> numbers(n);
-    for (int i = 0; i < n; ++i) {
-        inputFile >> numbers[i];
+    std::vector<int> numbers(static_cast<std::size_t>(number_count));
+    for (int i = 0; i < number_count; ++i) {
+        input_file >> numbers.at(static_cast<std::size_t>(i));
     }
 
-    // Sort the numbers in descending order and remove duplicates
-    std::sort(numbers.begin(), numbers.end(), std::greater<int>());
-    auto last = std::unique(numbers.begin(), numbers.end());
-    numbers.erase(last, numbers.end());
+    std::ranges::sort(numbers, std::greater{});
+    const auto duplicates = std::ranges::unique(numbers);
+    numbers.erase(duplicates.begin(), duplicates.end());
 
-    if (numbers.size() < 2) {
-        std::cerr << "Not enough different values found." << std::endl;
+    if (numbers.size() < minimum_number_count) {
+        std::cerr << "Not enough different values found.\n";
         return 1;
     }
 
-    // Output the two largest different values
-    std::cout << "Largest value in the sequence: " << numbers[0] << std::endl;
-    std::cout << "Next largest value: " << numbers[1] << std::endl;
+    std::cout << "Largest value in the sequence: " << numbers.at(0) << '\n';
+    std::cout << "Next largest value: " << numbers.at(1) << '\n';
 
     return 0;
 }
