@@ -1,16 +1,16 @@
 // Programming Assignment 2: Part One
 
+#include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <fstream>
 #include <string>
 #include <sstream>      // For std::stringstream
-#include <cctype>      // For std::isspace
-#include <limits>      // For std::numeric_limits
 
-int main() {
+auto main() -> int {
     std::ifstream inputFile("lab02a.txt"); // Change to your input file
     if (!inputFile) {
-        std::cerr << "Error opening file." << std::endl;
+        std::cerr << "Error opening file.\n";
         return 1;
     }
 
@@ -18,15 +18,13 @@ int main() {
     while (std::getline(inputFile, line)) {
         std::istringstream lineStream(line);
         std::string word;
-        int maxLength = 0;
+        std::size_t maxLength = 0;
 
         while (lineStream >> word) {
-            if (word.length() > static_cast<size_t>(maxLength)) {
-                maxLength = word.length();
-            }
+            maxLength = std::max(word.length(), maxLength);
         }
 
-        std::cout << maxLength << std::endl;
+        std::cout << maxLength << '\n';
     }
 
     return 0;
