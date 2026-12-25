@@ -3,49 +3,49 @@
 #include <iostream>
 #include <iomanip>
 #include <cmath>
-#include <limits>       // For std::numeric_limits
+#include <cstddef>
 
-int main() {
-    double x = 0.0;
+auto main() -> int {
+    constexpr std::size_t output_precision = 8;
+    double xValue = 0.0;
     std::cout << "Enter a value for x (0 < x <= 1): ";
-    std::cin >> x;
+    std::cin >> xValue;
 
     if (std::cin.fail()) {
-        std::cerr << "Error: Invalid input. Please enter a numeric value for x." << std::endl;
+        std::cerr << "Error: Invalid input. Please enter a numeric value for x.\n";
         return 1;
     }
 
-    if (x <= 0 || x > 1) {
-        std::cerr << "Error: x must be greater than 0 and less than or equal to 1." << std::endl;
+    if (xValue <= 0 || xValue > 1) {
+        std::cerr << "Error: x must be greater than 0 and less than or equal to 1.\n";
         return 1;
     }
 
     double I_x = 0.0; // The computed value of I(x)
-    double term; // The current term in the series
-    int n; // Term index
+    double term = 0.0; // The current term in the series
     const double tolerance = 1E-6; // Stopping condition for the term value
     const int max_iterations = 15; // Maximum number of iterations
 
-    double x_power; // x^(2n+1), initially for n=0
-    double factorial; // n! for current n
+    double x_power = 0.0; // x^(2n+1), initially for n=0
+    double factorial = 0.0; // n! for current n
 
     bool stopped_due_to_small_term = false;
 
     // Initialize variables before the loop
-    term = x; // The first term (n=0)
-    x_power = x; // x^(2n+1), initially for n=0
+    term = xValue; // The first term (n=0)
+    x_power = xValue; // x^(2n+1), initially for n=0
     factorial = 1.0; // n! for current n
 
-    for (n = 0; n < max_iterations; ++n) {
+    for (int term_index = 0; term_index < max_iterations; ++term_index) {
         I_x += term;
 
         // Compute the next term in the series
-        factorial *= (n + 1); // Update factorial for next n
-        x_power *= x * x; // Update x_power for next n: x^(2n+1) = x^(2n-1+1) * x^2 (multiplying by x*x advances the exponent by 2)
+        factorial *= (term_index + 1); // Update factorial for next n
+        x_power *= xValue * xValue; // Update x_power for next n: x^(2n+1) = x^(2n-1+1) * x^2 (multiplying by x*x advances the exponent by 2)
 
-        int sign = (n % 2 == 0) ? -1 : 1;
-        double numerator = sign * x_power;
-        double denominator = factorial * (2 * (n + 1) + 1);
+        const int sign = (term_index % 2 == 0) ? -1 : 1;
+        const double numerator = sign * x_power;
+        const double denominator = factorial * ((2 * (term_index + 1)) + 1);
         term = numerator / denominator;
 
         if (std::abs(term) < tolerance) {
@@ -55,14 +55,14 @@ int main() {
     }
 
     if (stopped_due_to_small_term) {
-        std::cout << "Stopped due to small term: " << term << std::endl;
+        std::cout << "Stopped due to small term: " << term << '\n';
     } else {
-        std::cout << "Stopped after reaching maximum iterations: " << max_iterations << std::endl;
+        std::cout << "Stopped after reaching maximum iterations: " << max_iterations << '\n';
     }
 
-    std::cout << std::fixed << std::setprecision(8);
-    std::cout << "Computed value of I(" << x << ") = " << I_x << std::endl;
-    std::cout << "Last term computed: " << term << std::endl;
+    std::cout << std::fixed << std::setprecision(static_cast<int>(output_precision));
+    std::cout << "Computed value of I(" << xValue << ") = " << I_x << '\n';
+    std::cout << "Last term computed: " << term << '\n';
 
     return 0;
 }
