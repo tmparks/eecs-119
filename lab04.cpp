@@ -1,279 +1,381 @@
 //* Write a C++ program for the instructions in the file lab04.md
 
-#include <bits/stdc++.h>
-using namespace std;
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr int defaultWidth = 40;
+constexpr int minimumWidth = 30;
+constexpr int maximumWidth = 99;
+constexpr int maximumSpacing = 9;
+constexpr int paragraphFirstLineIndent = 5;
 
 struct ParagraphState {
-    int width = 40;
+    int width = defaultWidth;
     int spacing = 0;
     int indent = 0;
     int margin = 0;
     bool justify = false;
 };
 
-struct ParaConfig {
+struct ParagraphConfig {
     bool start = false;
     bool pp = false;
     bool lp = false;
     bool ip = false;
-    int ip_indent = 0;
-    string ip_label;
+    int ipIndent = 0;
+    std::string ipLabel;
 };
 
-static string trim(const string &s) {
-    size_t i = 0, j = s.size();
-    while (i < j && isspace((unsigned char)s[i])) i++;
-    while (j > i && isspace((unsigned char)s[j-1])) j--;
-    return s.substr(i, j - i);
+struct CommandInput {
+    std::string command;
+    std::string rest;
+};
+
+struct JustificationMetrics {
+    int wordLength;
+    int gaps;
+};
+
+auto trim(const std::string &text) -> std::string {
+    std::size_t first = 0;
+    std::size_t last = text.size();
+    while (first < last && std::isspace(static_cast<unsigned char>(text.at(first))) != 0) {
+        ++first;
+    }
+    while (last > first && std::isspace(static_cast<unsigned char>(text.at(last - 1))) != 0) {
+        --last;
+    }
+    return text.substr(first, last - first);
 }
 
-int toInt(const string &s) {
-    try { return stoi(s); } catch (...) { return -1; }
+auto toInteger(const std::string &text) -> int {
+    try {
+        return std::stoi(text);
+    } catch (...) {
+        return -1;
+    }
 }
 
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(NULL);
+class Formatter {
+  public:
+    auto run() -> void;
 
-    ParagraphState state;
-    ParaConfig nextPara;
-    bool inParagraph = false;
-    bool inNF = false;
-    bool firstOutput = true;
-    int prevParaSpacing = 0;
+  private:
+    ParagraphState state_;
+    ParagraphConfig nextParagraph_;
+    bool inParagraph_ = false;
+    bool inNoFormat_ = false;
+    bool firstLineInParagraph_ = false;
+    int previousParagraphSpacing_ = 0;
+    std::vector<std::string> currentWords_;
+    int currentLineIndent_ = 0;
+    int paragraphIndentBase_ = 0;
+    int paragraphFirstLineExtra_ = 0;
+    bool paragraphHasLabel_ = false;
+    std::string paragraphLabel_;
+    int paragraphLabelIndent_ = 0;
 
-    vector<string> curWords;
-    bool firstLineInPara = false;
-    int curLineIndent = 0;
-    int paraIndentBase = 0;
-    int paraFirstLineExtra = 0;
-    bool paraHasLabel = false;
-    string paraLabel;
-    int paraLabelIndent = 0;
+    auto flushLine(bool isLastLine) -> void;
+    auto startParagraph(const ParagraphConfig &config) -> void;
+    auto setLineIndent(bool firstLine) -> void;
+    auto processCommand(const std::string &line) -> void;
+    auto processParagraphCommand(const CommandInput &input) -> void;
+    auto processTextLine(const std::string &line) -> void;
+    auto appendLinePrefix(std::string &output) const -> void;
+    auto appendJustifiedWords(std::string &output, const JustificationMetrics &metrics) -> void;
+    auto appendUnjustifiedWords(std::string &output) -> void;
+    [[nodiscard]] auto calculateWordLength() const -> int;
+    auto processNumericCommand(const CommandInput &input) -> void;
+    auto processIpCommand(const std::string &rest) -> void;
+};
 
-    auto flushLine = [&](bool isLastLine) {
-        if (curWords.empty()) return;
-        int indent = curLineIndent;
-        int width = state.width;
-        string out;
-        // build prefix: margin, then indentation (including label if first line)
-        out.append(state.margin, ' ');
-        if (paraHasLabel && firstLineInPara) {
-            // label at col 0 (after margin)
-            out += paraLabel;
-            int afterLabel = paraLabelIndent - (int)paraLabel.size();
-            if (afterLabel < 0) afterLabel = 0;
-            out.append(afterLabel, ' ');
-            // still count full indent for width calc
-        } else {
-            out.append(indent, ' ');
+auto Formatter::appendLinePrefix(std::string &output) const -> void {
+    output.append(state_.margin, ' ');
+    if (paragraphHasLabel_ && firstLineInParagraph_) {
+        output += paragraphLabel_;
+        const int remainingLabelIndent =
+            std::max(0, paragraphLabelIndent_ - static_cast<int>(paragraphLabel_.size()));
+        output.append(remainingLabelIndent, ' ');
+    } else {
+        output.append(currentLineIndent_, ' ');
+    }
+}
+
+auto Formatter::calculateWordLength() const -> int {
+    int wordLength = 0;
+    for (const std::string &word : currentWords_) {
+        wordLength += static_cast<int>(word.size());
+    }
+    return wordLength;
+}
+
+auto Formatter::appendJustifiedWords(
+    std::string &output,
+    const JustificationMetrics &metrics) -> void {
+    int spaceNeeded = state_.width - currentLineIndent_ - metrics.wordLength;
+    spaceNeeded = std::max(spaceNeeded, metrics.gaps);
+    const int baseSpaces = spaceNeeded / metrics.gaps;
+    int extraSpaces = spaceNeeded % metrics.gaps;
+    for (std::size_t index = 0; index < currentWords_.size(); ++index) {
+        output += currentWords_.at(index);
+        if (index + 1 < currentWords_.size()) {
+            const int spaces = baseSpaces + (extraSpaces > 0 ? 1 : 0);
+            extraSpaces -= extraSpaces > 0 ? 1 : 0;
+            output.append(spaces, ' ');
         }
-        int totalWordsLen = 0;
-        for (auto &w : curWords) totalWordsLen += w.size();
-        int gaps = max(0, (int)curWords.size() - 1);
-        int used = indent + totalWordsLen + gaps;
-        if (paraHasLabel && firstLineInPara) {
-            // indent already includes label indent; no change
+    }
+}
+
+auto Formatter::appendUnjustifiedWords(std::string &output) -> void {
+    for (std::size_t index = 0; index < currentWords_.size(); ++index) {
+        output += currentWords_.at(index);
+        if (index + 1 < currentWords_.size()) {
+            output.push_back(' ');
         }
-        if (state.justify && !isLastLine && gaps > 0) {
-            int spaceNeeded = width - indent - totalWordsLen;
-            if (spaceNeeded < gaps) spaceNeeded = gaps;
-            int base = spaceNeeded / gaps;
-            int extra = spaceNeeded % gaps;
-            for (int i = 0; i < (int)curWords.size(); i++) {
-                out += curWords[i];
-                if (i + 1 < (int)curWords.size()) {
-                    int sp = base + (extra > 0 ? 1 : 0);
-                    extra -= (extra > 0 ? 1 : 0);
-                    out.append(sp, ' ');
-                }
+    }
+}
+
+auto Formatter::flushLine(bool isLastLine) -> void {
+    if (currentWords_.empty()) {
+        return;
+    }
+
+    std::string output;
+    appendLinePrefix(output);
+    const int wordLength = calculateWordLength();
+    const int gaps = std::max(0, static_cast<int>(currentWords_.size()) - 1);
+
+    if (state_.justify && !isLastLine && gaps > 0) {
+        appendJustifiedWords(output, {.wordLength = wordLength, .gaps = gaps});
+    } else {
+        appendUnjustifiedWords(output);
+    }
+
+    std::cout << output << '\n';
+    if (!isLastLine && state_.spacing > 0) {
+        for (int index = 0; index < state_.spacing; ++index) {
+            std::cout << '\n';
+        }
+    }
+    currentWords_.clear();
+}
+
+auto Formatter::startParagraph(const ParagraphConfig &config) -> void {
+    if (inParagraph_) {
+        flushLine(true);
+        if (previousParagraphSpacing_ >= 0) {
+            const int blankLines = previousParagraphSpacing_ + 1;
+            for (int index = 0; index < blankLines; ++index) {
+                std::cout << '\n';
             }
-        } else {
-            for (int i = 0; i < (int)curWords.size(); i++) {
-                out += curWords[i];
-                if (i + 1 < (int)curWords.size()) out.push_back(' ');
-            }
         }
-        cout << out << "\n";
-        firstOutput = false;
-        if (!isLastLine && state.spacing > 0) {
-            for (int i = 0; i < state.spacing; i++) cout << "\n";
-        }
-        curWords.clear();
-    };
+        previousParagraphSpacing_ = state_.spacing;
+    }
 
-    auto startParagraph = [&](const ParaConfig &cfg) {
-        if (inParagraph) {
-            // end previous paragraph
+    inParagraph_ = true;
+    firstLineInParagraph_ = true;
+    paragraphIndentBase_ = state_.indent;
+    paragraphFirstLineExtra_ = 0;
+    paragraphHasLabel_ = false;
+    paragraphLabel_.clear();
+    paragraphLabelIndent_ = 0;
+
+    if (config.pp) {
+        paragraphFirstLineExtra_ = paragraphFirstLineIndent;
+    }
+    if (config.ip) {
+        paragraphHasLabel_ = true;
+        paragraphLabel_ = config.ipLabel;
+        paragraphLabelIndent_ = config.ipIndent;
+        paragraphIndentBase_ = config.ipIndent;
+        paragraphFirstLineExtra_ = 0;
+    }
+}
+
+auto Formatter::setLineIndent(bool firstLine) -> void {
+    currentLineIndent_ =
+        paragraphIndentBase_ + (firstLine ? paragraphFirstLineExtra_ : 0);
+    if (paragraphHasLabel_ && firstLine) {
+        currentLineIndent_ = paragraphLabelIndent_;
+    }
+}
+
+auto Formatter::processNumericCommand(const CommandInput &input) -> void {
+    const int value = toInteger(input.rest);
+    if (input.command == "W" && value >= minimumWidth && value <= maximumWidth) {
+        state_.width = value;
+    } else if (input.command == "SP" && value >= 0 && value <= maximumSpacing) {
+        state_.spacing = value;
+    } else if (input.command == "I" && value >= 0) {
+        state_.indent = value;
+    } else if (input.command == "M" && value >= 0) {
+        state_.margin = value;
+    }
+}
+
+auto Formatter::processIpCommand(const std::string &rest) -> void {
+    std::istringstream labelInput(rest);
+    int indent = -1;
+    std::string labelText;
+    labelInput >> indent;
+    std::getline(labelInput, labelText);
+    labelText = trim(labelText);
+    if (!labelText.empty() && labelText.front() == '<' && labelText.back() == '>') {
+        labelText = labelText.substr(1, labelText.size() - 2);
+    } else {
+        labelText.clear();
+    }
+    if (indent >= 0 && !labelText.empty()) {
+        ParagraphConfig config;
+        config.start = true;
+        config.ip = true;
+        config.ipIndent = indent;
+        config.ipLabel = labelText;
+        if (!inParagraph_) {
+            nextParagraph_ = config;
+        } else {
+            startParagraph(config);
+        }
+    }
+}
+
+auto Formatter::processParagraphCommand(const CommandInput &input) -> void {
+    const std::string &command = input.command;
+    if (command == "W" || command == "SP" || command == "I" || command == "M") {
+        processNumericCommand(input);
+        return;
+    }
+    if (command == "JST") {
+        state_.justify = true;
+        return;
+    }
+    if (command == "NJST") {
+        state_.justify = false;
+        return;
+    }
+    if (command == "PP" || command == "LP") {
+        ParagraphConfig config;
+        config.start = true;
+        config.pp = command == "PP";
+        config.lp = command == "LP";
+        if (!inParagraph_) {
+            nextParagraph_ = config;
+        } else {
+            startParagraph(config);
+        }
+        return;
+    }
+    if (command == "IP") {
+        processIpCommand(input.rest);
+    }
+}
+
+auto Formatter::processCommand(const std::string &line) -> void {
+    const std::string text = line.substr(1);
+    std::istringstream input(text);
+    CommandInput commandInput;
+    input >> commandInput.command;
+    std::getline(input, commandInput.rest);
+    commandInput.rest = trim(commandInput.rest);
+
+    if (commandInput.command == "NF") {
+        if (inParagraph_) {
             flushLine(true);
-            if (prevParaSpacing >= 0) {
-                int blank = prevParaSpacing + 1;
-                for (int i = 0; i < blank; i++) cout << "\n";
-            }
-            prevParaSpacing = state.spacing;
         }
-        inParagraph = true;
-        firstLineInPara = true;
-        paraIndentBase = state.indent;
-        paraFirstLineExtra = 0;
-        paraHasLabel = false;
-        paraLabel.clear();
-        paraLabelIndent = 0;
-        if (cfg.pp) paraFirstLineExtra = 5;
-        if (cfg.lp) paraFirstLineExtra = 0;
-        if (cfg.ip) {
-            paraHasLabel = true;
-            paraLabel = cfg.ip_label;
-            paraLabelIndent = cfg.ip_indent;
-            paraIndentBase = cfg.ip_indent;
-            paraFirstLineExtra = 0;
-        }
-    };
+        inNoFormat_ = true;
+        return;
+    }
+    if (commandInput.command == "FI") {
+        return;
+    }
 
-    auto setLineIndent = [&](bool firstLine) {
-        curLineIndent = paraIndentBase + (firstLine ? paraFirstLineExtra : 0);
-        if (paraHasLabel && firstLine) {
-            curLineIndent = paraLabelIndent;
-        }
-    };
+    processParagraphCommand(commandInput);
+}
 
-    string line;
-    while (true) {
-        if (!std::getline(cin, line)) break;
-        if (inNF) {
-            if (line.rfind(".FI", 0) == 0) {
-                inNF = false;
-                // resume formatting on new line
-                curWords.clear();
+auto Formatter::processTextLine(const std::string &line) -> void {
+    if (!inParagraph_) {
+        if (nextParagraph_.start) {
+            startParagraph(nextParagraph_);
+            nextParagraph_ = {};
+        } else {
+            ParagraphConfig config;
+            config.start = true;
+            config.lp = true;
+            startParagraph(config);
+        }
+    }
+
+    if (currentWords_.empty()) {
+        setLineIndent(firstLineInParagraph_);
+    }
+
+    std::istringstream input(line);
+    std::string word;
+    while (input >> word) {
+        int currentLength = currentLineIndent_;
+        if (!currentWords_.empty()) {
+            currentLength += static_cast<int>(currentWords_.size()) - 1;
+        }
+        for (const std::string &currentWord : currentWords_) {
+            currentLength += static_cast<int>(currentWord.size());
+        }
+
+        int wouldFit = currentLength;
+        if (!currentWords_.empty()) {
+            ++wouldFit;
+        }
+        wouldFit += static_cast<int>(word.size());
+        if (wouldFit > state_.width) {
+            flushLine(false);
+            firstLineInParagraph_ = false;
+            setLineIndent(false);
+        }
+        if (currentWords_.empty() && firstLineInParagraph_) {
+            setLineIndent(true);
+        }
+        currentWords_.push_back(word);
+    }
+}
+
+auto Formatter::run() -> void {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        if (inNoFormat_) {
+            if (line.starts_with(".FI")) {
+                inNoFormat_ = false;
+                currentWords_.clear();
             } else {
-                cout << line << "\n";
+                std::cout << line << '\n';
             }
             continue;
         }
-        if (!line.empty() && line[0] == '.') {
-            string t = line.substr(1);
-            string cmd;
-            string rest;
-            {
-                istringstream iss(t);
-                iss >> cmd;
-                getline(iss, rest);
-                rest = trim(rest);
-            }
-            if (cmd == "W") {
-                int v = toInt(rest);
-                if (v >= 30 && v <= 99) state.width = v;
-            } else if (cmd == "PP") {
-                if (!inParagraph) {
-                    nextPara = {};
-                    nextPara.start = true;
-                    nextPara.pp = true;
-                } else {
-                    ParaConfig cfg; cfg.start = true; cfg.pp = true;
-                    startParagraph(cfg);
-                }
-            } else if (cmd == "LP") {
-                if (!inParagraph) {
-                    nextPara = {};
-                    nextPara.start = true;
-                    nextPara.lp = true;
-                } else {
-                    ParaConfig cfg; cfg.start = true; cfg.lp = true;
-                    startParagraph(cfg);
-                }
-            } else if (cmd == "SP") {
-                int v = toInt(rest);
-                if (v >= 0 && v <= 9) state.spacing = v;
-            } else if (cmd == "I") {
-                int v = toInt(rest);
-                if (v >= 0) state.indent = v;
-            } else if (cmd == "M") {
-                int v = toInt(rest);
-                if (v >= 0) state.margin = v;
-            } else if (cmd == "JST") {
-                state.justify = true;
-            } else if (cmd == "NJST") {
-                state.justify = false;
-            } else if (cmd == "IP") {
-                // format: NN <L>
-                int nn = -1;
-                string label;
-                {
-                    istringstream iss(rest);
-                    iss >> nn;
-                    string tmp;
-                    getline(iss, tmp);
-                    tmp = trim(tmp);
-                    if (!tmp.empty() && tmp.front() == '<' && tmp.back() == '>') {
-                        label = tmp.substr(1, tmp.size()-2);
-                    }
-                }
-                if (nn >= 0 && !label.empty()) {
-                    if (!inParagraph) {
-                        nextPara = {};
-                        nextPara.start = true;
-                        nextPara.ip = true;
-                        nextPara.ip_indent = nn;
-                        nextPara.ip_label = label;
-                    } else {
-                        ParaConfig cfg; cfg.start = true; cfg.ip = true;
-                        cfg.ip_indent = nn;
-                        cfg.ip_label = label;
-                        startParagraph(cfg);
-                    }
-                }
-            } else if (cmd == "NF") {
-                // begin no-format mode
-                if (inParagraph) {
-                    flushLine(true);
-                }
-                inNF = true;
-            } else if (cmd == "FI") {
-                // ignore if not in NF
-            } else {
-                // unknown command: ignore
-            }
+
+        if (!line.empty() && line.starts_with(".")) {
+            processCommand(line);
             continue;
         }
-        // normal text line
-        // start paragraph if needed
-        if (!inParagraph) {
-            if (nextPara.start) {
-                startParagraph(nextPara);
-                nextPara = {};
-            } else {
-                // no paragraph command yet; treat as default LP
-                ParaConfig cfg; cfg.start = true; cfg.lp = true;
-                startParagraph(cfg);
-            }
-        }
-        if (curWords.empty()) {
-            setLineIndent(firstLineInPara);
-        }
-        // split into words
-        istringstream iss(line);
-        string w;
-        while (iss >> w) {
-            int wordlen = w.size();
-            int currentLen = curLineIndent;
-            if (!curWords.empty()) currentLen += (int)curWords.size() - 1; // spaces
-            for (auto &cw : curWords) currentLen += cw.size();
-            int would = currentLen;
-            if (!curWords.empty()) would += 1;
-            would += wordlen;
-            if (would > state.width) {
-                flushLine(false);
-                firstLineInPara = false;
-                setLineIndent(false);
-            }
-            if (curWords.empty() && firstLineInPara) {
-                setLineIndent(true);
-            }
-            curWords.push_back(w);
-        }
+        processTextLine(line);
     }
-    if (!inNF) {
-        if (!curWords.empty()) flushLine(true);
+
+    if (!inNoFormat_ && !currentWords_.empty()) {
+        flushLine(true);
     }
+}
+
+} // namespace
+
+auto main() -> int {
+    Formatter formatter;
+    formatter.run();
     return 0;
 }
