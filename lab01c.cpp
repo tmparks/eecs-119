@@ -6,63 +6,74 @@
 #include <sstream>      // For std::stringstream
 #include <cctype>      // For std::isspace
 
-int main() {
-    std::ifstream inputFile("lab01c.txt"); // Change to your input file
+namespace {
+
+auto starts_new_line(const std::string& word) -> bool {
+    const int first_char =
+        std::tolower(static_cast<unsigned char>(word.front()));
+    return first_char == 'r' || first_char == 's' || first_char == 't';
+}
+
+auto append_word(
+    std::stringstream& output,
+    const std::string& word,
+    bool& last_was_word
+) -> void {
+    if (last_was_word) {
+        output << ' ';
+    }
+    output << word;
+
+    if (starts_new_line(word)) {
+        output << '\n';
+        last_was_word = false;
+        return;
+    }
+    last_was_word = true;
+}
+
+auto format_input(std::istream& input, std::stringstream& output) -> void {
+    std::string word;
+    bool last_was_word = false;
+    char character{};
+    while (input.get(character)) {
+        if (character == '%') {
+            break; // Terminate on '%'
+        }
+        if (std::isspace(static_cast<unsigned char>(character)) == 0) {
+            word += character;
+            continue;
+        }
+        if (word.empty()) {
+            continue;
+        }
+
+        append_word(output, word, last_was_word);
+        word.clear();
+    }
+
+    if (!word.empty()) {
+        append_word(output, word, last_was_word);
+    }
+}
+
+} // namespace
+
+auto main() -> int {
+    std::ifstream inputFile("lab01c.txt");
     if (!inputFile) {
-        std::cerr << "Error opening file." << std::endl;
+        std::cerr << "Error opening file.\n";
         return 1;
     }
 
-    std::string word;
     std::stringstream outputStream;
+    format_input(inputFile, outputStream);
 
-    bool lastWasWord = false;
-    char ch;
-    while (inputFile.get(ch)) {
-        if (ch == '%') {
-            break; // Terminate on '%'
-        }
-        if (std::isspace(static_cast<unsigned char>(ch))) {
-            // Ignore line breaks and multiple spaces between words
-            if (!word.empty()) {
-                // Output the word
-                if (lastWasWord) {
-                    outputStream << ' ';
-                }
-                outputStream << word;
-                char firstChar = std::tolower(static_cast<unsigned char>(word[0]));
-                if (firstChar == 'r' || firstChar == 's' || firstChar == 't') {
-                    outputStream << '\n';
-                    lastWasWord = false;
-                } else {
-                    lastWasWord = true;
-                }
-                word.clear();
-            }
-            // Otherwise, just skip extra spaces
-        } else {
-            word += ch;
-        }
-    }
-    // Output the last word if any
-    if (!word.empty()) {
-        if (lastWasWord) {
-            outputStream << ' ';
-        }
-        outputStream << word;
-        char firstChar = std::tolower(static_cast<unsigned char>(word[0]));
-        if (firstChar == 'r' || firstChar == 's' || firstChar == 't') {
-            outputStream << '\n';
-        }
-    }
-    inputFile.close();
-
-    // Output the result, trimming trailing newline if present
     std::string result = outputStream.str();
     if (!result.empty() && result.back() == '\n') {
         result.pop_back();
     }
-    std::cout << result << std::endl;
+    std::cout << result << '\n';
 
     return 0;
 }
