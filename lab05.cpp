@@ -1,79 +1,116 @@
-//* Write a C++ program for the instructions in the file lab05.md
+// Write a C++ program for the instructions in the file lab05.md
 
-#include <bits/stdc++.h>
-using namespace std;
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <vector>
 
-int main() {
-    const int ROWS = 56;
-    const int COLS = 130;
-    vector<string> page(ROWS, string(COLS, ' '));
+namespace {
+constexpr int ROW_COUNT = 56;
+constexpr int COLUMN_COUNT = 130;
+using Page = std::vector<std::string>;
 
-    double penR = 1.0;
-    double penC = 1.0;
-    double vchange = 0.0;
-    double hchange = 0.0;
+struct GraphicsState {
+    Page page{ROW_COUNT, std::string(COLUMN_COUNT, ' ')};
+    double pen_row = 1.0;
+    double pen_column = 1.0;
+    double vertical_change = 0.0;
+    double horizontal_change = 0.0;
+};
 
-    auto clearPage = [&]() {
-        for (int r = 0; r < ROWS; r++) {
-            page[r].assign(COLS, ' ');
+void clear_page(GraphicsState& state) {
+    for (int row_index = 0; row_index < ROW_COUNT; ++row_index) {
+        state.page[row_index].assign(COLUMN_COUNT, ' ');
+    }
+}
+
+void put_star(GraphicsState& state, double row, double column) {
+    const int rounded_row = static_cast<int>(std::round(row));
+    const int rounded_column = static_cast<int>(std::round(column));
+    if (rounded_row >= 1 && rounded_row <= ROW_COUNT &&
+        rounded_column >= 1 && rounded_column <= COLUMN_COUNT) {
+        state.page[rounded_row - 1][rounded_column - 1] = '*';
+    }
+}
+
+void print_page(const GraphicsState& state) {
+    for (int row_index = ROW_COUNT - 1; row_index >= 0; --row_index) {
+        std::cout << state.page[row_index] << '\n';
+    }
+}
+
+void execute_move(GraphicsState& state) {
+    double row = 0.0;
+    double column = 0.0;
+    if (std::cin >> row >> column) {
+        state.pen_row = row;
+        state.pen_column = column;
+    }
+}
+
+void execute_step(GraphicsState& state) {
+    double step_count = 0.0;
+    if (!(std::cin >> step_count)) {
+        return;
+    }
+
+    int steps = static_cast<int>(std::round(step_count));
+    steps = std::max(steps, 0);
+    for (int step_index = 0; step_index < steps; ++step_index) {
+        state.pen_row += state.vertical_change;
+        state.pen_column += state.horizontal_change;
+        put_star(state, state.pen_row, state.pen_column);
+    }
+}
+} // namespace
+
+auto main() -> int {
+    GraphicsState state;
+    clear_page(state);
+
+    std::string token;
+    while (std::cin >> token) {
+        if (token.empty()) {
+            continue;
         }
-    };
 
-    auto putStar = [&](double r, double c) {
-        int rr = (int)round(r);
-        int cc = (int)round(c);
-        if (rr >= 1 && rr <= ROWS && cc >= 1 && cc <= COLS) {
-            // row 1 is bottom, internal index 0 is bottom
-            page[rr - 1][cc - 1] = '*';
+        const auto first_character =
+            static_cast<unsigned char>(token.front());
+        const char command = static_cast<char>(
+            std::toupper(first_character));
+
+        switch (command) {
+        case 'M': {
+            execute_move(state);
+            break;
         }
-    };
-
-    auto doPrint = [&]() {
-        // print row 56 first (top) down to row 1 (bottom)
-        for (int r = ROWS - 1; r >= 0; r--) {
-            cout << page[r] << "\n";
-        }
-    };
-
-    clearPage();
-
-    string tok;
-    while (cin >> tok) {
-        if (tok.empty()) continue;
-        string cmd;
-        for (char ch : tok) cmd.push_back(toupper((unsigned char)ch));
-        char c = cmd[0];
-
-        if (c == 'M') { // MOVE or MCHANGE? only MOVE exists
-            // MOVE n m
-            double n, m;
-            if (!(cin >> n >> m)) break;
-            penR = n;
-            penC = m;
-        } else if (c == 'V') { // VCHANGE
-            double n;
-            if (!(cin >> n)) break;
-            vchange = n;
-        } else if (c == 'H') { // HCHANGE
-            double n;
-            if (!(cin >> n)) break;
-            hchange = n;
-        } else if (c == 'S') { // STEP
-            double n;
-            if (!(cin >> n)) break;
-            int steps = (int)round(n);
-            if (steps < 0) steps = 0;
-            for (int i = 0; i < steps; i++) {
-                penR += vchange;
-                penC += hchange;
-                putStar(penR, penC);
+        case 'V': {
+            double vertical_change = 0.0;
+            if (std::cin >> vertical_change) {
+                state.vertical_change = vertical_change;
             }
-        } else if (c == 'P') { // PRINT
-            doPrint();
-        } else if (c == 'E') { // ERASE
-            clearPage();
-        } else {
-            // unknown command: ignore (consume any following numeric tokens? not needed)
+            break;
+        }
+        case 'H': {
+            double horizontal_change = 0.0;
+            if (std::cin >> horizontal_change) {
+                state.horizontal_change = horizontal_change;
+            }
+            break;
+        }
+        case 'S':
+            execute_step(state);
+            break;
+        case 'P':
+            print_page(state);
+            break;
+        case 'E':
+            clear_page(state);
+            break;
+        default:
+            break;
         }
     }
 
