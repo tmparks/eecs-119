@@ -1,31 +1,33 @@
-//* Translate the PASCAL program described in the file lab06c.md into C++
-
-//* Remove unused variables in the file lab06c.cpp
-
 #include <iostream>
 
-using namespace std;
+namespace {
+constexpr auto THRESHOLD = 100;
+constexpr auto OFFSET = 10;
+constexpr auto RECURSION_INCREMENT = 11;
 
-auto g(int x) -> int;
+auto g(int value) -> int;
 
-auto f(int x) -> int {
-    if (x > 100)
-        return x - 10;
-    else
-        return g(f(x + 11));
+// NOLINTNEXTLINE(misc-no-recursion)
+auto f(int value) -> int {
+    if (value > THRESHOLD) {
+        return value - OFFSET;
+    }
+    return g(f(value + RECURSION_INCREMENT));
 }
 
-auto g(int x) -> int {
-    if (x > 100)
-        return x - 10;
-    else
-        return f(g(x + 11));
+// NOLINTNEXTLINE(misc-no-recursion)
+auto g(int value) -> int {
+    if (value > THRESHOLD) {
+        return value - OFFSET;
+    }
+    return f(g(value + RECURSION_INCREMENT));
 }
+} // namespace
 
-int main() {
-    cout << "on what input would you like me to run the function\n";
+auto main() -> int {
+    std::cout << "on what input would you like me to run the function\n";
     auto arg = 0;
-    cin >> arg;
-    cout << "f(" << arg << ") = " << f(arg) << "\n";
+    std::cin >> arg;
+    std::cout << "f(" << arg << ") = " << f(arg) << '\n';
     return 0;
 }
