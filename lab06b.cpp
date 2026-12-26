@@ -1,51 +1,59 @@
-//* Write a C++ program for the instructions in the file lab06b.md
-
+#include <cstdlib>
 #include <iostream>
 #include <vector>
 
-using namespace std;
-
-bool is_valid(const vector<int>& cols, int row, int col) {
-    for (auto r = 0; r < row; ++r) {
-        auto c = cols[r];
-        if (c == col || abs(c - col) == abs(r - row))
+namespace {
+auto is_valid(const std::vector<int>& columns, int row, int column) -> bool {
+    for (auto previous_row = 0; previous_row < row; ++previous_row) {
+        const auto previous_column = columns[previous_row];
+        if (previous_column == column ||
+            std::abs(previous_column - column) ==
+                std::abs(previous_row - row)) {
             return false;
+        }
     }
     return true;
 }
 
-void solve(int n, int row, vector<int>& cols, vector<vector<int>>& solutions) {
-    if (row == n) {
-        solutions.push_back(cols);
+// NOLINTNEXTLINE(misc-no-recursion)
+void solve(int board_size, int row, std::vector<int>& columns,
+           std::vector<std::vector<int>>& solutions) {
+    if (row == board_size) {
+        solutions.push_back(columns);
         return;
     }
-    for (auto col = 0; col < n; ++col) {
-        if (!is_valid(cols, row, col))
+
+    for (auto column = 0; column < board_size; ++column) {
+        if (!is_valid(columns, row, column)) {
             continue;
-        cols[row] = col;
-        solve(n, row + 1, cols, solutions);
+        }
+        columns[row] = column;
+        solve(board_size, row + 1, columns, solutions);
     }
 }
+} // namespace
 
-int main() {
-    cout << "Enter board size N (4 recommended): ";
-    auto n = 4;
-    if (!(cin >> n) || n < 1) {
+auto main() -> int {
+    std::cout << "Enter board size N (4 recommended): ";
+    auto board_size = 4;
+    if (!(std::cin >> board_size) || board_size < 1) {
         return 1;
     }
 
-    auto cols = vector<int>(n, -1);
-    auto solutions = vector<vector<int>>();
-    solve(n, 0, cols, solutions);
+    auto columns = std::vector<int>(board_size, -1);
+    auto solutions = std::vector<std::vector<int>>();
+    solve(board_size, 0, columns, solutions);
 
-    cout << "Found " << solutions.size() << " solution(s) for N=" << n << "\n";
-    for (auto const& sol : solutions) {
-        for (auto r = 0; r < n; ++r) {
-            for (auto c = 0; c < n; ++c)
-                cout << (sol[r] == c ? 'Q' : '.') << ' ';
-            cout << "\n";
+    std::cout << "Found " << solutions.size()
+              << " solution(s) for N=" << board_size << '\n';
+    for (const auto& solution : solutions) {
+        for (auto row = 0; row < board_size; ++row) {
+            for (auto column = 0; column < board_size; ++column) {
+                std::cout << (solution[row] == column ? 'Q' : '.') << ' ';
+            }
+            std::cout << '\n';
         }
-        cout << "\n";
+        std::cout << '\n';
     }
 
     return 0;
