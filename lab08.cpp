@@ -284,7 +284,7 @@ namespace {
                 std::cout << "Invalid new name.\n";
                 return;
             }
-            database.students[idx].name = std::move(new_name);
+            database.students.at(idx).name = std::move(new_name);
         }
         else if (item_u.find("ASSIGNMENT") != std::string::npos) {
             auto old_name =
@@ -300,7 +300,7 @@ namespace {
                 std::cout << "Invalid new name.\n";
                 return;
             }
-            database.assignment_names[idx] = std::move(new_name);
+            database.assignment_names.at(idx) = std::move(new_name);
         }
         else if (item_u.find("GRADE") != std::string::npos) {
             auto student_name = prompt_name("Student name: ", kMaxStudentName);
