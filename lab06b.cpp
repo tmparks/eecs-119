@@ -5,7 +5,7 @@
 namespace {
     auto is_valid(const std::vector<int>& columns, int row, int column) -> bool {
         for (auto previous_row = 0; previous_row < row; ++previous_row) {
-            const auto previous_column = columns[previous_row];
+            const auto previous_column = columns.at(previous_row);
             if (previous_column == column
                 || std::abs(previous_column - column)
                         == std::abs(previous_row - row)) {
@@ -28,7 +28,7 @@ namespace {
 
         for (auto column = 0; column < board_size; ++column) {
             if (!is_valid(columns, row, column)) { continue; }
-            columns[row] = column;
+            columns.at(row) = column;
             solve(board_size, row + 1, columns, solutions);
         }
     }
@@ -48,7 +48,7 @@ auto main() -> int {
     for (const auto& solution : solutions) {
         for (auto row = 0; row < board_size; ++row) {
             for (auto column = 0; column < board_size; ++column) {
-                std::cout << (solution[row] == column ? 'Q' : '.') << ' ';
+                std::cout << (solution.at(row) == column ? 'Q' : '.') << ' ';
             }
             std::cout << '\n';
         }
