@@ -1,10 +1,10 @@
 // Programming Assignment 1: Part Two
 
-#include <cstddef>
-#include <functional>
-#include <fstream>
-#include <iostream>
 #include <algorithm>
+#include <cstddef>
+#include <fstream>
+#include <functional>
+#include <iostream>
 #include <vector>
 
 auto main() -> int {

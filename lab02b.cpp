@@ -1,9 +1,9 @@
 // Programming Assignment 2: Part Two
 
-#include <iostream>
-#include <iomanip>
 #include <cmath>
 #include <cstddef>
+#include <iomanip>
+#include <iostream>
 
 auto main() -> int {
     constexpr std::size_t output_precision = 8;
@@ -12,12 +12,14 @@ auto main() -> int {
     std::cin >> xValue;
 
     if (std::cin.fail()) {
-        std::cerr << "Error: Invalid input. Please enter a numeric value for x.\n";
+        std::cerr << "Error: Invalid input. Please enter a numeric value for "
+                     "x.\n";
         return 1;
     }
 
     if (xValue <= 0 || xValue > 1) {
-        std::cerr << "Error: x must be greater than 0 and less than or equal to 1.\n";
+        std::cerr << "Error: x must be greater than 0 and less than or equal "
+                     "to 1.\n";
         return 1;
     }
 
@@ -41,7 +43,8 @@ auto main() -> int {
 
         // Compute the next term in the series
         factorial *= (term_index + 1); // Update factorial for next n
-        x_power *= xValue * xValue; // Update x_power for next n: x^(2n+1) = x^(2n-1+1) * x^2 (multiplying by x*x advances the exponent by 2)
+        x_power *= xValue
+                * xValue; // Update x_power for next n: x^(2n+1) = x^(2n-1+1) * x^2 (multiplying by x*x advances the exponent by 2)
 
         const int sign = (term_index % 2 == 0) ? -1 : 1;
         const double numerator = sign * x_power;
@@ -56,11 +59,14 @@ auto main() -> int {
 
     if (stopped_due_to_small_term) {
         std::cout << "Stopped due to small term: " << term << '\n';
-    } else {
-        std::cout << "Stopped after reaching maximum iterations: " << max_iterations << '\n';
+    }
+    else {
+        std::cout << "Stopped after reaching maximum iterations: "
+                  << max_iterations << '\n';
     }
 
-    std::cout << std::fixed << std::setprecision(static_cast<int>(output_precision));
+    std::cout << std::fixed
+              << std::setprecision(static_cast<int>(output_precision));
     std::cout << "Computed value of I(" << xValue << ") = " << I_x << '\n';
     std::cout << "Last term computed: " << term << '\n';
 

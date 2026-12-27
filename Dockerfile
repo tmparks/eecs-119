@@ -4,6 +4,7 @@ FROM ubuntu:rolling
 # Install development tools
 RUN apt-get update && apt-get install --yes \
         build-essential \
+        clang-format \
         clang-tidy \
         cmake \
         git \

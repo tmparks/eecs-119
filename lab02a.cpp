@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <iostream>
 #include <fstream>
+#include <iostream>
+#include <sstream> // For std::stringstream
 #include <string>
-#include <sstream>      // For std::stringstream
 
 auto main() -> int {
     std::ifstream inputFile("lab02a.txt"); // Change to your input file

@@ -1,61 +1,54 @@
 // Programming Assignment 1: Part Three
 
-#include <iostream>
+#include <cctype> // For std::isspace
 #include <fstream>
+#include <iostream>
+#include <sstream> // For std::stringstream
 #include <string>
-#include <sstream>      // For std::stringstream
-#include <cctype>      // For std::isspace
 
 namespace {
 
-auto starts_new_line(const std::string& word) -> bool {
-    const int first_char =
-        std::tolower(static_cast<unsigned char>(word.front()));
-    return first_char == 'r' || first_char == 's' || first_char == 't';
-}
-
-auto append_word(
-    std::stringstream& output,
-    const std::string& word,
-    bool& last_was_word
-) -> void {
-    if (last_was_word) {
-        output << ' ';
+    auto starts_new_line(const std::string& word) -> bool {
+        const int first_char =
+                std::tolower(static_cast<unsigned char>(word.front()));
+        return first_char == 'r' || first_char == 's' || first_char == 't';
     }
-    output << word;
 
-    if (starts_new_line(word)) {
-        output << '\n';
-        last_was_word = false;
-        return;
-    }
-    last_was_word = true;
-}
+    auto append_word(
+            std::stringstream& output,
+            const std::string& word,
+            bool& last_was_word) -> void {
+        if (last_was_word) { output << ' '; }
+        output << word;
 
-auto format_input(std::istream& input, std::stringstream& output) -> void {
-    std::string word;
-    bool last_was_word = false;
-    char character{};
-    while (input.get(character)) {
-        if (character == '%') {
-            break; // Terminate on '%'
+        if (starts_new_line(word)) {
+            output << '\n';
+            last_was_word = false;
+            return;
         }
-        if (std::isspace(static_cast<unsigned char>(character)) == 0) {
-            word += character;
-            continue;
-        }
-        if (word.empty()) {
-            continue;
-        }
-
-        append_word(output, word, last_was_word);
-        word.clear();
+        last_was_word = true;
     }
 
-    if (!word.empty()) {
-        append_word(output, word, last_was_word);
+    auto format_input(std::istream& input, std::stringstream& output) -> void {
+        std::string word;
+        bool last_was_word = false;
+        char character{};
+        while (input.get(character)) {
+            if (character == '%') {
+                break; // Terminate on '%'
+            }
+            if (std::isspace(static_cast<unsigned char>(character)) == 0) {
+                word += character;
+                continue;
+            }
+            if (word.empty()) { continue; }
+
+            append_word(output, word, last_was_word);
+            word.clear();
+        }
+
+        if (!word.empty()) { append_word(output, word, last_was_word); }
     }
-}
 
 } // namespace
 
@@ -70,9 +63,7 @@ auto main() -> int {
     format_input(inputFile, outputStream);
 
     std::string result = outputStream.str();
-    if (!result.empty() && result.back() == '\n') {
-        result.pop_back();
-    }
+    if (!result.empty() && result.back() == '\n') { result.pop_back(); }
     std::cout << result << '\n';
 
     return 0;

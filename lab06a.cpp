@@ -3,37 +3,29 @@
 #include <vector>
 
 namespace {
-constexpr auto MAX_SIZE = 15;
+    constexpr auto MAX_SIZE = 15;
 
-void quicksort(std::vector<int>& values, int low, int high) { // NOLINT(misc-no-recursion)
-    if (low >= high) {
-        return;
-    }
+    void quicksort(std::vector<int>& values, int low, int high) { // NOLINT(misc-no-recursion)
+        if (low >= high) { return; }
 
-    auto left = low + 1;
-    auto right = high;
-    const auto pivot = values[low];
+        auto left = low + 1;
+        auto right = high;
+        const auto pivot = values[low];
 
-    while (true) {
-        while (left <= high && values[left] < pivot) {
+        while (true) {
+            while (left <= high && values[left] < pivot) { ++left; }
+            while (right > low && values[right] > pivot) { --right; }
+            if (left >= right) { break; }
+
+            std::swap(values[left], values[right]);
             ++left;
-        }
-        while (right > low && values[right] > pivot) {
             --right;
         }
-        if (left >= right) {
-            break;
-        }
 
-        std::swap(values[left], values[right]);
-        ++left;
-        --right;
+        std::swap(values[low], values[right]);
+        quicksort(values, low, right - 1);
+        quicksort(values, right + 1, high);
     }
-
-    std::swap(values[low], values[right]);
-    quicksort(values, low, right - 1);
-    quicksort(values, right + 1, high);
-}
 } // namespace
 
 auto main() -> int {
