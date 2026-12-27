@@ -22,7 +22,7 @@ namespace {
 
     void clear_page(GraphicsState& state) {
         for (int row_index = 0; row_index < ROW_COUNT; ++row_index) {
-            state.page[row_index].assign(COLUMN_COUNT, ' ');
+            state.page.at(row_index).assign(COLUMN_COUNT, ' ');
         }
     }
 
@@ -31,13 +31,13 @@ namespace {
         const int rounded_column = static_cast<int>(std::round(column));
         if (rounded_row >= 1 && rounded_row <= ROW_COUNT && rounded_column >= 1
             && rounded_column <= COLUMN_COUNT) {
-            state.page[rounded_row - 1][rounded_column - 1] = '*';
+            state.page.at(rounded_row - 1).at(rounded_column - 1) = '*';
         }
     }
 
     void print_page(const GraphicsState& state) {
         for (int row_index = ROW_COUNT - 1; row_index >= 0; --row_index) {
-            std::cout << state.page[row_index] << '\n';
+            std::cout << state.page.at(row_index) << '\n';
         }
     }
 
