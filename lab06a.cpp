@@ -10,19 +10,19 @@ namespace {
 
         auto left = low + 1;
         auto right = high;
-        const auto pivot = values[low];
+        const auto pivot = values.at(low);
 
         while (true) {
-            while (left <= high && values[left] < pivot) { ++left; }
-            while (right > low && values[right] > pivot) { --right; }
+            while (left <= high && values.at(left) < pivot) { ++left; }
+            while (right > low && values.at(right) > pivot) { --right; }
             if (left >= right) { break; }
 
-            std::swap(values[left], values[right]);
+            std::swap(values.at(left), values.at(right));
             ++left;
             --right;
         }
 
-        std::swap(values[low], values[right]);
+        std::swap(values.at(low), values.at(right));
         quicksort(values, low, right - 1);
         quicksort(values, right + 1, high);
     }
@@ -42,13 +42,13 @@ auto main() -> int {
     auto values = std::vector<int>(array_size);
     std::cout << "now enter the elements of your array, all on one line " << '\n';
     for (auto index = 0; index < array_size; ++index) {
-        std::cin >> values[index];
+        std::cin >> values.at(index);
     }
 
     quicksort(values, 0, array_size - 1);
     std::cout << "sorted numbers are " << '\n';
     for (auto index = 0; index < array_size; ++index) {
-        std::cout << values[index] << ' ';
+        std::cout << values.at(index) << ' ';
     }
     std::cout << '\n';
     return 0;
