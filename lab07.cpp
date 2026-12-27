@@ -55,7 +55,7 @@ namespace lab07 { namespace {
         for (int region_row = 0; region_row < data.row_count; ++region_row) {
             for (int region_column = 0; region_column < data.column_count;
                  ++region_column) {
-                if (data.picture[region_row][region_column] != region_code) {
+                if (data.picture.at(region_row).at(region_column) != region_code) {
                     continue;
                 }
                 if (region_row == 0 || region_row == data.row_count - 1
@@ -81,7 +81,7 @@ namespace lab07 { namespace {
             const int usable_columns =
                     std::min(data.column_count, static_cast<int>(line.size()));
             for (int column = 0; column < usable_columns; ++column) {
-                data.picture[row][column] = (line[column] == '*' ? 1 : 0);
+                data.picture.at(row).at(column) = (line.at(column) == '*' ? 1 : 0);
             }
         }
     }
@@ -89,7 +89,7 @@ namespace lab07 { namespace {
     auto print_picture(const PictureData& data) -> void {
         for (int row = 0; row < data.row_count; ++row) {
             for (int column = 0; column < data.column_count; ++column) {
-                std::cout << (data.picture[row][column] == 1 ? '*' : '-');
+                std::cout << (data.picture.at(row).at(column) == 1 ? '*' : '-');
             }
             std::cout << "\n";
         }
@@ -106,13 +106,13 @@ namespace lab07 { namespace {
             const auto [row, column] = pending.front();
             pending.pop();
 
-            if (!in_bounds(data, row, column) || data.visited[row][column]
-                || data.picture[row][column] == 0) {
+            if (!in_bounds(data, row, column) || data.visited.at(row).at(column)
+                || data.picture.at(row).at(column) == 0) {
                 continue;
             }
 
-            data.visited[row][column] = true;
-            data.picture[row][column] = region_id;
+            data.visited.at(row).at(column) = true;
+            data.picture.at(row).at(column) = region_id;
             ++size;
 
             for (const auto [neighbor_row, neighbor_column] :
@@ -130,7 +130,8 @@ namespace lab07 { namespace {
 
         for (int row = 0; row < data.row_count; ++row) {
             for (int column = 0; column < data.column_count; ++column) {
-                if (data.picture[row][column] != 1 || data.visited[row][column]) {
+                if (data.picture.at(row).at(column) != 1
+                    || data.visited.at(row).at(column)) {
                     continue;
                 }
 
@@ -153,17 +154,17 @@ namespace lab07 { namespace {
             std::queue<std::pair<int, int>>& pending) -> void {
         for (int row = 0; row < data.row_count; ++row) {
             for (int column = 0; column < data.column_count; ++column) {
-                if (data.picture[row][column] != region_code) { continue; }
+                if (data.picture.at(row).at(column) != region_code) { continue; }
                 for (const auto [neighbor_row, neighbor_column] :
                      neighbors(row, column)) {
                     if (!in_bounds(data, neighbor_row, neighbor_column)) {
                         continue;
                     }
-                    if (data.picture[neighbor_row][neighbor_column] != 0
-                        || seen[neighbor_row][neighbor_column]) {
+                    if (data.picture.at(neighbor_row).at(neighbor_column) != 0
+                        || seen.at(neighbor_row).at(neighbor_column)) {
                         continue;
                     }
-                    seen[neighbor_row][neighbor_column] = true;
+                    seen.at(neighbor_row).at(neighbor_column) = true;
                     pending.emplace(neighbor_row, neighbor_column);
                 }
             }
@@ -188,11 +189,11 @@ namespace lab07 { namespace {
                 if (!in_bounds(data, neighbor_row, neighbor_column)) {
                     continue;
                 }
-                if (seen[neighbor_row][neighbor_column]) { continue; }
-                if (data.picture[neighbor_row][neighbor_column] != 0) {
+                if (seen.at(neighbor_row).at(neighbor_column)) { continue; }
+                if (data.picture.at(neighbor_row).at(neighbor_column) != 0) {
                     continue;
                 }
-                seen[neighbor_row][neighbor_column] = true;
+                seen.at(neighbor_row).at(neighbor_column) = true;
                 pending.emplace(neighbor_row, neighbor_column);
             }
         }
@@ -217,10 +218,10 @@ namespace lab07 { namespace {
         for (int row = 0; row < data.row_count; ++row) {
             for (int column = 0; column < data.column_count; ++column) {
                 const int region_id =
-                        data.picture[row][column] - kRegionCodeOffset;
+                        data.picture.at(row).at(column) - kRegionCodeOffset;
                 if (region_id > 0
                     && std::cmp_less_equal(region_id, analysis.sizes.size())) {
-                    const int size = analysis.sizes[region_id - 1];
+                    const int size = analysis.sizes.at(region_id - 1);
                     const bool matches = infinity
                             ? size > lower_bound
                             : (size >= lower_bound && size <= upper_bound);
@@ -240,7 +241,7 @@ namespace lab07 { namespace {
             -> void {
         std::vector<int> surrounded_region_ids;
         for (int index = 0; std::cmp_less(index, analysis.sizes.size()); ++index) {
-            if (analysis.edge_regions[index]) { continue; }
+            if (analysis.edge_regions.at(index)) { continue; }
             const int region_code = index + 1 + kRegionCodeOffset;
             if (is_enclosed_region(data, region_code)) {
                 surrounded_region_ids.push_back(region_code);
@@ -251,17 +252,17 @@ namespace lab07 { namespace {
                 data.row_count, std::vector<char>(data.column_count, '-'));
         for (int row = 0; row < data.row_count; ++row) {
             for (int column = 0; column < data.column_count; ++column) {
-                const int region_code = data.picture[row][column];
+                const int region_code = data.picture.at(row).at(column);
                 if (std::ranges::find(surrounded_region_ids, region_code)
                     != surrounded_region_ids.end()) {
-                    enclosed_picture[row][column] = '*';
+                    enclosed_picture.at(row).at(column) = '*';
                 }
             }
         }
 
         for (int row = 0; row < data.row_count; ++row) {
             for (int column = 0; column < data.column_count; ++column) {
-                std::cout << enclosed_picture[row][column];
+                std::cout << enclosed_picture.at(row).at(column);
             }
             std::cout << "\n";
         }
