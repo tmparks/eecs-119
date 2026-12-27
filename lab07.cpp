@@ -5,194 +5,315 @@
 
 //* Fix the errors in the file lab07.cpp
 
+#include <algorithm>
+#include <array>
 #include <iostream>
-#include <vector>
-#include <string>
 #include <queue>
-#include <array>      // needed for std::array
-#include <algorithm>  // needed for std::find
+#include <string>
+#include <utility>
+#include <vector>
 
-using namespace std;
+namespace lab07 { namespace {
 
-const int MAX_ROWS = 100;
-const int MAX_COLS = 100;
+    constexpr int kMaxRows = 100;
+    constexpr int kMaxColumns = 100;
+    constexpr int kRegionCodeOffset = 1000;
+    constexpr int kSmallRegionMaximum = 20;
+    constexpr int kMediumRegionMaximum = 40;
+    constexpr int kLargeRegionMaximum = 80;
 
-auto picture = vector<vector<int>>(MAX_ROWS, vector<int>(MAX_COLS, 0));
-auto visited = vector<vector<bool>>(MAX_ROWS, vector<bool>(MAX_COLS, false));
-auto rows = 0;
-auto cols = 0;
+    struct PictureData {
+        int row_count = 0;
+        int column_count = 0;
+        std::vector<std::vector<int>> picture = std::vector<std::vector<int>>(
+                kMaxRows, std::vector<int>(kMaxColumns, 0));
+        std::vector<std::vector<bool>> visited = std::vector<std::vector<bool>>(
+                kMaxRows, std::vector<bool>(kMaxColumns, false));
+    };
 
-void print_picture() {
-    for (auto r = 0; r < rows; ++r) {
-        for (auto c = 0; c < cols; ++c) {
-            cout << (picture[r][c] == 1 ? '*' : '-');
-        }
-        cout << "\n";
+    struct RegionAnalysis {
+        std::vector<int> sizes;
+        std::vector<bool> edge_regions;
+    };
+
+    constexpr auto in_bounds(const PictureData& data, int row, int column)
+            -> bool {
+        return row >= 0 && row < data.row_count && column >= 0
+                && column < data.column_count;
     }
-    cout << "\n";
-}
 
-auto dfs(int r, int c, int region_id) -> int {
-    if (r < 0 || r >= rows || c < 0 || c >= cols || visited[r][c] || picture[r][c] == 0)
-        return 0;
+    constexpr auto neighbors(int row, int column)
+            -> std::array<std::pair<int, int>, 4> {
+        return {
+                {{row - 1, column},
+                 {row + 1, column},
+                 {row, column - 1},
+                 {row, column + 1}}};
+    }
 
-    visited[r][c] = true;
-    picture[r][c] = region_id;
-
-    auto size = 1;
-    size += dfs(r - 1, c, region_id);
-    size += dfs(r + 1, c, region_id);
-    size += dfs(r, c - 1, region_id);
-    size += dfs(r, c + 1, region_id);
-
-    return size;
-}
-
-auto is_enclosed_region(int region_code) -> bool {
-    auto seen = vector<vector<bool>>(rows, vector<bool>(cols, false));
-    queue<pair<int,int>> q;
-    bool touches_border = false;
-
-    for (auto r = 0; r < rows; ++r) {
-        for (auto c = 0; c < cols; ++c) {
-            if (picture[r][c] != region_code) continue;
-            array<pair<int,int>,4> ncoords{ pair{r-1,c}, pair{r+1,c}, pair{r,c-1}, pair{r,c+1} };
-            for (auto [nr,nc] : ncoords) {
-                if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) {
-                    touches_border = true;
+    auto region_touches_edge(const PictureData& data, int region_code) -> bool {
+        for (int region_row = 0; region_row < data.row_count; ++region_row) {
+            for (int region_column = 0; region_column < data.column_count;
+                 ++region_column) {
+                if (data.picture.at(region_row).at(region_column) != region_code) {
                     continue;
                 }
-                if (picture[nr][nc] != 0) continue;
-                if (seen[nr][nc]) continue;
-                seen[nr][nc] = true;
-                q.push({nr,nc});
-            }
-        }
-    }
-
-    if (touches_border) return false;
-
-    while (!q.empty()) {
-        auto [r,c] = q.front(); q.pop();
-        if (r == 0 || r == rows - 1 || c == 0 || c == cols - 1) {
-            return false;
-        }
-        array<pair<int,int>,4> ncoords{ pair{r-1,c}, pair{r+1,c}, pair{r,c-1}, pair{r,c+1} };
-        for (auto [nr,nc] : ncoords) {
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-            if (seen[nr][nc]) continue;
-            if (picture[nr][nc] != 0) continue;
-            seen[nr][nc] = true;
-            q.push({nr,nc});
-        }
-    }
-
-    return true;
-}
-
-int main() {
-    cout << "Enter number of rows: ";
-    cin >> rows;
-    cout << "Enter number of columns: ";
-    cin >> cols;
-    cin.ignore();
-
-    for (auto r = 0; r < rows; ++r) {
-        auto line = string();
-        getline(cin, line);
-        for (auto c = 0; c < cols && c < static_cast<int>(line.size()); ++c) {
-            picture[r][c] = (line[c] == '*' ? 1 : 0);
-        }
-    }
-
-    cout << "\nOriginal Picture:\n";
-    print_picture();
-
-    auto region_id = 1;
-    auto region_sizes = vector<int>();
-    auto edge_regions = vector<bool>();
-
-    for (auto r = 0; r < rows; ++r) {
-        for (auto c = 0; c < cols; ++c) {
-            if (picture[r][c] == 1 && !visited[r][c]) {
-                auto size = dfs(r, c, region_id + 1000);
-                region_sizes.push_back(size);
-
-                auto touches_edge = false;
-                for (auto rr = 0; rr < rows; ++rr) {
-                    for (auto cc = 0; cc < cols; ++cc) {
-                        if (picture[rr][cc] == region_id + 1000) {
-                            if (rr == 0 || rr == rows - 1 || cc == 0 || cc == cols - 1) {
-                                touches_edge = true;
-                            }
-                        }
-                    }
+                if (region_row == 0 || region_row == data.row_count - 1
+                    || region_column == 0
+                    || region_column == data.column_count - 1) {
+                    return true;
                 }
-                edge_regions.push_back(touches_edge);
-                region_id++;
+            }
+        }
+        return false;
+    }
+
+    auto read_picture(PictureData& data) -> void {
+        std::cout << "Enter number of rows: ";
+        std::cin >> data.row_count;
+        std::cout << "Enter number of columns: ";
+        std::cin >> data.column_count;
+        std::cin.ignore();
+
+        for (int row = 0; row < data.row_count; ++row) {
+            std::string line;
+            std::getline(std::cin, line);
+            const int usable_columns =
+                    std::min(data.column_count, static_cast<int>(line.size()));
+            for (int column = 0; column < usable_columns; ++column) {
+                data.picture.at(row).at(column) =
+                        (line.at(column) == '*' ? 1 : 0);
             }
         }
     }
 
-    cout << "Part 1: Number of distinct dark regions: " << region_sizes.size() << "\n\n";
-
-    auto edge_count = 0;
-    for (auto touches : edge_regions) {
-        if (touches) edge_count++;
+    auto print_picture(const PictureData& data) -> void {
+        for (int row = 0; row < data.row_count; ++row) {
+            for (int column = 0; column < data.column_count; ++column) {
+                std::cout << (data.picture.at(row).at(column) == 1 ? '*' : '-');
+            }
+            std::cout << "\n";
+        }
+        std::cout << "\n";
     }
-    cout << "Part 2: Number of regions touching the edge: " << edge_count << "\n\n";
 
-    cout << "Part 3: Pictures by region size:\n\n";
+    auto flood_fill(PictureData& data, const std::pair<int, int>& start, int region_id)
+            -> int {
+        int size = 0;
+        std::queue<std::pair<int, int>> pending;
+        pending.emplace(start);
 
-    auto print_by_size = [&](int lo, int hi, bool infinity = false) {
-        for (auto r = 0; r < rows; ++r) {
-            for (auto c = 0; c < cols; ++c) {
-                auto rid = picture[r][c] - 1000;
-                if (rid > 0 && rid <= static_cast<int>(region_sizes.size())) {
-                    auto sz = region_sizes[rid - 1];
-                    if (infinity ? sz > lo : (sz >= lo && sz <= hi)) {
-                        cout << '*';
+        while (!pending.empty()) {
+            const auto [row, column] = pending.front();
+            pending.pop();
+
+            if (!in_bounds(data, row, column) || data.visited.at(row).at(column)
+                || data.picture.at(row).at(column) == 0) {
+                continue;
+            }
+
+            data.visited.at(row).at(column) = true;
+            data.picture.at(row).at(column) = region_id;
+            ++size;
+
+            for (const auto [neighbor_row, neighbor_column] :
+                 neighbors(row, column)) {
+                pending.emplace(neighbor_row, neighbor_column);
+            }
+        }
+
+        return size;
+    }
+
+    auto analyze_regions(PictureData& data) -> RegionAnalysis {
+        RegionAnalysis analysis;
+        int region_id = 1;
+
+        for (int row = 0; row < data.row_count; ++row) {
+            for (int column = 0; column < data.column_count; ++column) {
+                if (data.picture.at(row).at(column) != 1
+                    || data.visited.at(row).at(column)) {
+                    continue;
+                }
+
+                const int region_code = region_id + kRegionCodeOffset;
+                const int size = flood_fill(data, {row, column}, region_code);
+                analysis.sizes.push_back(size);
+                analysis.edge_regions.push_back(
+                        region_touches_edge(data, region_code));
+                ++region_id;
+            }
+        }
+
+        return analysis;
+    }
+
+    auto seed_region_spaces(
+            const PictureData& data,
+            int region_code,
+            std::vector<std::vector<bool>>& seen,
+            std::queue<std::pair<int, int>>& pending) -> void {
+        for (int row = 0; row < data.row_count; ++row) {
+            for (int column = 0; column < data.column_count; ++column) {
+                if (data.picture.at(row).at(column) != region_code) {
+                    continue;
+                }
+                for (const auto [neighbor_row, neighbor_column] :
+                     neighbors(row, column)) {
+                    if (!in_bounds(data, neighbor_row, neighbor_column)) {
+                        continue;
+                    }
+                    if (data.picture.at(neighbor_row).at(neighbor_column) != 0
+                        || seen.at(neighbor_row).at(neighbor_column)) {
+                        continue;
+                    }
+                    seen.at(neighbor_row).at(neighbor_column) = true;
+                    pending.emplace(neighbor_row, neighbor_column);
+                }
+            }
+        }
+    }
+
+    auto exterior_space_reaches_border(
+            const PictureData& data,
+            std::vector<std::vector<bool>>& seen,
+            std::queue<std::pair<int, int>>& pending) -> bool {
+        while (!pending.empty()) {
+            const auto [row, column] = pending.front();
+            pending.pop();
+
+            if (row == 0 || row == data.row_count - 1 || column == 0
+                || column == data.column_count - 1) {
+                return true;
+            }
+
+            for (const auto [neighbor_row, neighbor_column] :
+                 neighbors(row, column)) {
+                if (!in_bounds(data, neighbor_row, neighbor_column)) {
+                    continue;
+                }
+                if (seen.at(neighbor_row).at(neighbor_column)) { continue; }
+                if (data.picture.at(neighbor_row).at(neighbor_column) != 0) {
+                    continue;
+                }
+                seen.at(neighbor_row).at(neighbor_column) = true;
+                pending.emplace(neighbor_row, neighbor_column);
+            }
+        }
+
+        return false;
+    }
+
+    auto is_enclosed_region(const PictureData& data, int region_code) -> bool {
+        std::vector<std::vector<bool>> seen(
+                data.row_count, std::vector<bool>(data.column_count, false));
+        std::queue<std::pair<int, int>> pending;
+        seed_region_spaces(data, region_code, seen, pending);
+        return !exterior_space_reaches_border(data, seen, pending);
+    }
+
+    auto print_by_size(
+            const PictureData& data,
+            const RegionAnalysis& analysis,
+            int lower_bound,
+            int upper_bound,
+            bool infinity = false) -> void {
+        for (int row = 0; row < data.row_count; ++row) {
+            for (int column = 0; column < data.column_count; ++column) {
+                const int region_id =
+                        data.picture.at(row).at(column) - kRegionCodeOffset;
+                if (region_id > 0
+                    && std::cmp_less_equal(region_id, analysis.sizes.size())) {
+                    const int size = analysis.sizes.at(region_id - 1);
+                    const bool matches = infinity
+                            ? size > lower_bound
+                            : (size >= lower_bound && size <= upper_bound);
+                    if (matches) {
+                        std::cout << '*';
                         continue;
                     }
                 }
-                cout << '-';
+                std::cout << '-';
             }
-            cout << "\n";
+            std::cout << "\n";
         }
-        cout << "\n";
-    };
-
-    cout << "Regions with 1-20 pixels:\n";   print_by_size(1, 20);
-    cout << "Regions with 21-40 pixels:\n";  print_by_size(21, 40);
-    cout << "Regions with 41-80 pixels:\n";  print_by_size(41, 80);
-    cout << "Regions with 80+ pixels:\n";    print_by_size(80, 0, true);
-
-    cout << "Part 4: Regions totally surrounded by another dark region:\n";
-    auto surrounded_region_ids = vector<int>();
-    for (auto idx = 0; idx < static_cast<int>(region_sizes.size()); ++idx) {
-        if (edge_regions[idx]) continue;
-        auto region_code = idx + 1 + 1000;
-        if (is_enclosed_region(region_code)) {
-            surrounded_region_ids.push_back(region_code);
-        }
+        std::cout << "\n";
     }
 
-    auto enclosed_picture = vector<vector<char>>(rows, vector<char>(cols, '-'));
-    for (auto r = 0; r < rows; ++r) {
-        for (auto c = 0; c < cols; ++c) {
-            auto rc = picture[r][c];
-            if (find(surrounded_region_ids.begin(), surrounded_region_ids.end(), rc) != surrounded_region_ids.end()) {
-                enclosed_picture[r][c] = '*';
+    auto print_enclosed_regions(PictureData& data, const RegionAnalysis& analysis)
+            -> void {
+        std::vector<int> surrounded_region_ids;
+        for (int index = 0; std::cmp_less(index, analysis.sizes.size()); ++index) {
+            if (analysis.edge_regions.at(index)) { continue; }
+            const int region_code = index + 1 + kRegionCodeOffset;
+            if (is_enclosed_region(data, region_code)) {
+                surrounded_region_ids.push_back(region_code);
             }
         }
-    }
-    for (auto r = 0; r < rows; ++r) {
-        for (auto c = 0; c < cols; ++c) {
-            cout << enclosed_picture[r][c];
+
+        std::vector<std::vector<char>> enclosed_picture(
+                data.row_count, std::vector<char>(data.column_count, '-'));
+        for (int row = 0; row < data.row_count; ++row) {
+            for (int column = 0; column < data.column_count; ++column) {
+                const int region_code = data.picture.at(row).at(column);
+                if (std::ranges::find(surrounded_region_ids, region_code)
+                    != surrounded_region_ids.end()) {
+                    enclosed_picture.at(row).at(column) = '*';
+                }
+            }
         }
-        cout << "\n";
+
+        for (int row = 0; row < data.row_count; ++row) {
+            for (int column = 0; column < data.column_count; ++column) {
+                std::cout << enclosed_picture.at(row).at(column);
+            }
+            std::cout << "\n";
+        }
+        std::cout << "\n";
     }
-    cout << "\n";
+
+}} // namespace lab07
+
+auto main() -> int {
+    lab07::PictureData data;
+
+    lab07::read_picture(data);
+
+    std::cout << "\nOriginal Picture:\n";
+    lab07::print_picture(data);
+
+    const lab07::RegionAnalysis analysis = lab07::analyze_regions(data);
+
+    std::cout << "Part 1: Number of distinct dark regions: "
+              << analysis.sizes.size() << "\n\n";
+
+    int edge_count = 0;
+    for (const bool touches_edge : analysis.edge_regions) {
+        if (touches_edge) { ++edge_count; }
+    }
+    std::cout << "Part 2: Number of regions touching the edge: " << edge_count
+              << "\n\n";
+
+    std::cout << "Part 3: Pictures by region size:\n\n";
+    std::cout << "Regions with 1-20 pixels:\n";
+    lab07::print_by_size(data, analysis, 1, lab07::kSmallRegionMaximum);
+    std::cout << "Regions with 21-40 pixels:\n";
+    lab07::print_by_size(
+            data,
+            analysis,
+            lab07::kSmallRegionMaximum + 1,
+            lab07::kMediumRegionMaximum);
+    std::cout << "Regions with 41-80 pixels:\n";
+    lab07::print_by_size(
+            data,
+            analysis,
+            lab07::kMediumRegionMaximum + 1,
+            lab07::kLargeRegionMaximum);
+    std::cout << "Regions with 80+ pixels:\n";
+    lab07::print_by_size(data, analysis, lab07::kLargeRegionMaximum, 0, true);
+
+    std::cout << "Part 4: Regions totally surrounded by another dark region:\n";
+    lab07::print_enclosed_regions(data, analysis);
 
     return 0;
 }

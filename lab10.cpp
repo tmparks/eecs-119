@@ -3,311 +3,343 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <numbers>
 #include <numeric>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
-struct Coordinate {
-    int lon_deg{0};
-    int lon_min{0};
-    int lat_deg{0};
-    int lat_min{0};
-};
+namespace {
 
-struct SeedRng {
-    double state{0.0};
+    constexpr std::size_t kTenCities = 10;
+    constexpr std::size_t kAllCities = 50;
+    constexpr std::size_t kDefaultTrials = 3;
+    constexpr double kDefaultSeed = 0.123456;
+    constexpr double kSeedTrialOffset = 0.1234;
+    constexpr int kRngScale = 1048576;
+    constexpr int kRngMultiplier = 1061;
+    constexpr int kRngIncrement = 221589;
+    constexpr int kEarthRadiusMiles = 3959;
+    constexpr int kDegreesPerArc = 180;
+    constexpr int kMinutesPerDegree = 60;
+    constexpr int kOutputPrecision = 6;
+    constexpr double kRightAngleDegrees = 90.0;
 
-    auto ran() -> double {
-        auto i = static_cast<int>(
-                     1061.0 * std::trunc(state * 1048576.0) + 221589.0)
-                 % 1048576;
-        state = static_cast<double>(i) / 1048576.0;
-        return state;
-    }
-
-    auto integer(int k) -> int {
-        return 1
-             + static_cast<int>(
-                   std::trunc(ran() * static_cast<double>(k)));
-    }
-};
-
-auto to_decimal_degrees(int degrees, int minutes) -> double {
-    return static_cast<double>(degrees)
-         + static_cast<double>(minutes) / 60.0;
-}
-
-auto degrees_to_radians(double degrees) -> double {
-    constexpr auto pi = 3.14159265358979323846;
-    return degrees * (pi / 180.0);
-}
-
-auto build_distance_matrix(std::vector<Coordinate> const& coordinates)
-    -> std::vector<std::vector<int>> {
-    auto const n = coordinates.size();
-    auto dist = std::vector<std::vector<int>>(
-        n, std::vector<int>(n, 0));
-
-    for (auto i = std::size_t{0}; i < n; ++i) {
-        for (auto j = i + 1; j < n; ++j) {
-            auto lon1 = to_decimal_degrees(
-                coordinates[i].lon_deg,
-                coordinates[i].lon_min);
-            auto lat1 = to_decimal_degrees(
-                coordinates[i].lat_deg,
-                coordinates[i].lat_min);
-            auto lon2 = to_decimal_degrees(
-                coordinates[j].lon_deg,
-                coordinates[j].lon_min);
-            auto lat2 = to_decimal_degrees(
-                coordinates[j].lat_deg,
-                coordinates[j].lat_min);
-
-            auto b = degrees_to_radians(90.0 - lat1);
-            auto c = degrees_to_radians(90.0 - lat2);
-            auto a_long =
-                degrees_to_radians(std::fabs(lon1 - lon2));
-
-            auto cos_a =
-                std::cos(b) * std::cos(c)
-                + std::sin(b) * std::sin(c) * std::cos(a_long);
-            cos_a = std::clamp(cos_a, -1.0, 1.0);
-
-            auto const earth_radius = 3959.0;
-            auto const miles = std::acos(cos_a) * earth_radius;
-            auto const rounded =
-                static_cast<int>(std::lround(miles));
-
-            dist[i][j] = rounded;
-            dist[j][i] = rounded;
-        }
-    }
-
-    return dist;
-}
-
-auto tour_cost(std::vector<int> const& tour,
-               std::vector<std::vector<int>> const& dist) -> int {
-    auto cost = 0;
-    auto const n = tour.size();
-
-    for (auto i = std::size_t{0}; i < n; ++i) {
-        auto const a = tour[i];
-        auto const b = tour[(i + 1) % n];
-        cost += dist[a][b];
-    }
-
-    return cost;
-}
-
-auto two_opt(std::vector<int>& tour,
-             std::vector<std::vector<int>> const& dist) -> void {
-    auto const n = tour.size();
-
-    if (n < 4) {
-        return;
-    }
-
-    auto improved = true;
-
-    while (improved) {
-        improved = false;
-
-        for (auto i = std::size_t{0}; i + 2 < n; ++i) {
-            for (auto j = i + 2; j < n; ++j) {
-                if (i == 0 && j + 1 == n) {
-                    continue;
-                }
-
-                auto const a = tour[i];
-                auto const b = tour[i + 1];
-                auto const c = tour[j];
-                auto const d = tour[(j + 1) % n];
-
-                auto const delta =
-                    dist[a][c] + dist[b][d]
-                    - dist[a][b] - dist[c][d];
-
-                if (delta < 0) {
-                    std::reverse(
-                        tour.begin()
-                            + static_cast<std::ptrdiff_t>(i + 1),
-                        tour.begin()
-                            + static_cast<std::ptrdiff_t>(j + 1));
-                    improved = true;
-                    break;
-                }
-            }
-
-            if (improved) {
-                break;
-            }
-        }
-    }
-}
-
-auto random_tour(std::size_t city_count, SeedRng& rng)
-    -> std::vector<int> {
-    auto tour = std::vector<int>(city_count);
-    std::iota(tour.begin(), tour.end(), 0);
-
-    for (auto i = city_count - 1; i > 0; --i) {
-        auto const j =
-            rng.integer(static_cast<int>(i + 1)) - 1;
-
-        std::swap(
-            tour[i],
-            tour[static_cast<std::size_t>(j)]);
-    }
-
-    return tour;
-}
-
-auto print_tour(std::vector<int> const& tour) -> void {
-    for (auto const city : tour) {
-        std::cout << (city + 1) << " ";
-    }
-
-    std::cout << '\n';
-}
-
-auto show_usage(char const* program_name) -> void {
-    std::cout
-        << "Usage: " << program_name
-        << " [seed] [city-count] [trials]\n"
-           "  seed        : floating point value between 0 and 1\n"
-           "  city-count  : 10 or 52 (default 52)\n"
-           "  trials      : number of random starts (default 3)\n";
-}
-
-auto main(int argc, char* argv[]) -> int {
-    auto const coordinates = std::vector<Coordinate>{
-        {74, 1, 40, 47},
-        {75, 55, 42, 6},
-        {80, 0, 40, 27},
-        {75, 15, 41, 34},
-        {82, 33, 35, 36},
-        {74, 39, 40, 21},
-        {122, 54, 47, 2},
-        {81, 31, 41, 5},
-        {122, 10, 37, 26},
-        {78, 38, 35, 47},
-        {75, 32, 39, 9},
-        {73, 56, 42, 49},
-        {111, 56, 33, 26},
-        {131, 42, 55, 22},
-        {86, 18, 32, 21},
-        {83, 19, 36, 51},
-        {77, 6, 38, 53},
-        {98, 29, 29, 25},
-        {104, 59, 39, 45},
-        {121, 30, 38, 35},
-        {71, 23, 41, 53},
-        {80, 9, 26, 0},
-        {84, 23, 33, 46},
-        {76, 18, 36, 51},
-        {94, 23, 40, 24},
-        {91, 22, 39, 42},
-        {83, 3, 42, 20},
-        {88, 26, 42, 35},
-        {92, 17, 30, 0},
-        {73, 52, 41, 9},
-        {78, 14, 39, 37},
-        {93, 58, 44, 19},
-        {95, 23, 29, 45},
-        {111, 37, 42, 39},
-        {74, 45, 41, 48},
-        {89, 39, 39, 49},
-        {155, 5, 19, 44},
-        {86, 23, 35, 51},
-        {111, 40, 40, 14},
-        {68, 0, 46, 52},
-        {106, 13, 41, 54},
-        {96, 55, 35, 20},
-        {67, 6, 18, 23},
-        {110, 28, 40, 11},
-        {100, 4, 45, 44},
-        {98, 52, 48, 7},
-        {91, 51, 33, 56},
-        {80, 50, 32, 41},
-        {77, 9, 39, 5},
-        {120, 12, 45, 0},
+    struct Coordinate {
+        int lon_deg{0};
+        int lon_min{0};
+        int lat_deg{0};
+        int lat_min{0};
     };
 
-    if (argc > 4) {
-        show_usage(argv[0]);
+    struct SeedRng {
+    private:
+        double state_{0.0};
+
+    public:
+        explicit SeedRng(double state) : state_(state) {}
+
+        auto ran() -> double {
+            const auto index =
+                    static_cast<int>(
+                            (static_cast<double>(kRngMultiplier)
+                             * std::trunc(state_ * static_cast<double>(kRngScale)))
+                            + static_cast<double>(kRngIncrement))
+                    % kRngScale;
+            state_ = static_cast<double>(index) / static_cast<double>(kRngScale);
+            return state_;
+        }
+
+        auto integer(int upper_bound) -> int {
+            return 1
+                    + static_cast<int>(std::trunc(
+                            ran() * static_cast<double>(upper_bound)));
+        }
+    };
+
+    auto to_decimal_degrees(int degrees, int minutes) -> double {
+        return static_cast<double>(degrees)
+                + (static_cast<double>(minutes)
+                   / static_cast<double>(kMinutesPerDegree));
+    }
+
+    auto degrees_to_radians(double degrees) -> double {
+        return degrees
+                * (std::numbers::pi_v<double>
+                   / static_cast<double>(kDegreesPerArc));
+    }
+
+    auto build_distance_matrix(const std::vector<Coordinate>& coordinates)
+            -> std::vector<std::vector<int>> {
+        const auto city_count = coordinates.size();
+        auto dist = std::vector<std::vector<int>>(
+                city_count, std::vector<int>(city_count, 0));
+
+        for (auto first_index = std::size_t{0}; first_index < city_count;
+             ++first_index) {
+            for (auto second_index = first_index + 1; second_index < city_count;
+                 ++second_index) {
+                auto lon1 = to_decimal_degrees(
+                        coordinates.at(first_index).lon_deg,
+                        coordinates.at(first_index).lon_min);
+                auto lat1 = to_decimal_degrees(
+                        coordinates.at(first_index).lat_deg,
+                        coordinates.at(first_index).lat_min);
+                auto lon2 = to_decimal_degrees(
+                        coordinates.at(second_index).lon_deg,
+                        coordinates.at(second_index).lon_min);
+                auto lat2 = to_decimal_degrees(
+                        coordinates.at(second_index).lat_deg,
+                        coordinates.at(second_index).lat_min);
+
+                const double first_angle =
+                        degrees_to_radians(kRightAngleDegrees - lat1);
+                const double second_angle =
+                        degrees_to_radians(kRightAngleDegrees - lat2);
+                const double longitude_angle =
+                        degrees_to_radians(std::fabs(lon1 - lon2));
+
+                double cos_angle =
+                        (std::cos(first_angle) * std::cos(second_angle))
+                        + (std::sin(first_angle) * std::sin(second_angle)
+                           * std::cos(longitude_angle));
+                cos_angle = std::clamp(cos_angle, -1.0, 1.0);
+
+                const auto earth_radius = static_cast<double>(kEarthRadiusMiles);
+                const double miles = std::acos(cos_angle) * earth_radius;
+                const auto rounded = static_cast<int>(std::lround(miles));
+
+                dist.at(first_index).at(second_index) = rounded;
+                dist.at(second_index).at(first_index) = rounded;
+            }
+        }
+
+        return dist;
+    }
+
+    auto tour_cost(
+            const std::vector<int>& tour,
+            const std::vector<std::vector<int>>& dist) -> int {
+        auto cost = 0;
+        const auto city_count = tour.size();
+
+        for (auto index = std::size_t{0}; index < city_count; ++index) {
+            const auto from_city = tour.at(index);
+            const auto to_city = tour.at((index + 1) % city_count);
+            cost += dist.at(from_city).at(to_city);
+        }
+
+        return cost;
+    }
+
+    auto two_opt(std::vector<int>& tour, const std::vector<std::vector<int>>& dist)
+            -> void {
+        const auto city_count = tour.size();
+
+        if (city_count < 4) { return; }
+
+        auto improved = true;
+
+        while (improved) {
+            improved = false;
+
+            for (auto first_index = std::size_t{0}; first_index + 2 < city_count;
+                 ++first_index) {
+                for (auto second_index = first_index + 2;
+                     second_index < city_count;
+                     ++second_index) {
+                    if (first_index == 0 && second_index + 1 == city_count) {
+                        continue;
+                    }
+
+                    const auto from_first = tour.at(first_index);
+                    const auto after_first = tour.at(first_index + 1);
+                    const auto from_second = tour.at(second_index);
+                    const auto after_second =
+                            tour.at((second_index + 1) % city_count);
+
+                    const auto delta = dist.at(from_first).at(from_second)
+                            + dist.at(after_first).at(after_second)
+                            - dist.at(from_first).at(after_first)
+                            - dist.at(from_second).at(after_second);
+
+                    if (delta < 0) {
+                        std::reverse(
+                                tour.begin()
+                                        + static_cast<std::ptrdiff_t>(
+                                                first_index + 1),
+                                tour.begin()
+                                        + static_cast<std::ptrdiff_t>(
+                                                second_index + 1));
+                        improved = true;
+                        break;
+                    }
+                }
+
+                if (improved) { break; }
+            }
+        }
+    }
+
+    auto random_tour(std::size_t city_count, SeedRng& rng) -> std::vector<int> {
+        auto tour = std::vector<int>(city_count);
+        std::iota(tour.begin(), tour.end(), 0);
+
+        for (auto index = city_count - 1; index > 0; --index) {
+            const auto random_index =
+                    rng.integer(static_cast<int>(index + 1)) - 1;
+
+            std::swap(
+                    tour.at(index),
+                    tour.at(static_cast<std::size_t>(random_index)));
+        }
+
+        return tour;
+    }
+
+    auto print_tour(const std::vector<int>& tour) -> void {
+        for (const auto city : tour) { std::cout << (city + 1) << " "; }
+
+        std::cout << '\n';
+    }
+
+    auto show_usage(std::string_view program_name) -> void {
+        std::cout << "Usage: " << program_name
+                  << " [seed] [city-count] [trials]\n"
+                     "  seed        : floating point value between 0 and 1\n"
+                     "  city-count  : 10 or 52 (default 52)\n"
+                     "  trials      : number of random starts (default 3)\n";
+    }
+
+} // namespace
+
+auto main(int argument_count, char* arguments[]) -> int {
+    const std::span<char*> argument_list{
+            arguments, static_cast<std::size_t>(argument_count)};
+    const auto coordinates = std::vector<Coordinate>{
+            {.lon_deg = 74, .lon_min = 1, .lat_deg = 40, .lat_min = 47},
+            {.lon_deg = 75, .lon_min = 55, .lat_deg = 42, .lat_min = 6},
+            {.lon_deg = 80, .lon_min = 0, .lat_deg = 40, .lat_min = 27},
+            {.lon_deg = 75, .lon_min = 15, .lat_deg = 41, .lat_min = 34},
+            {.lon_deg = 82, .lon_min = 33, .lat_deg = 35, .lat_min = 36},
+            {.lon_deg = 74, .lon_min = 39, .lat_deg = 40, .lat_min = 21},
+            {.lon_deg = 122, .lon_min = 54, .lat_deg = 47, .lat_min = 2},
+            {.lon_deg = 81, .lon_min = 31, .lat_deg = 41, .lat_min = 5},
+            {.lon_deg = 122, .lon_min = 10, .lat_deg = 37, .lat_min = 26},
+            {.lon_deg = 78, .lon_min = 38, .lat_deg = 35, .lat_min = 47},
+            {.lon_deg = 75, .lon_min = 32, .lat_deg = 39, .lat_min = 9},
+            {.lon_deg = 73, .lon_min = 56, .lat_deg = 42, .lat_min = 49},
+            {.lon_deg = 111, .lon_min = 56, .lat_deg = 33, .lat_min = 26},
+            {.lon_deg = 131, .lon_min = 42, .lat_deg = 55, .lat_min = 22},
+            {.lon_deg = 86, .lon_min = 18, .lat_deg = 32, .lat_min = 21},
+            {.lon_deg = 83, .lon_min = 19, .lat_deg = 36, .lat_min = 51},
+            {.lon_deg = 77, .lon_min = 6, .lat_deg = 38, .lat_min = 53},
+            {.lon_deg = 98, .lon_min = 29, .lat_deg = 29, .lat_min = 25},
+            {.lon_deg = 104, .lon_min = 59, .lat_deg = 39, .lat_min = 45},
+            {.lon_deg = 121, .lon_min = 30, .lat_deg = 38, .lat_min = 35},
+            {.lon_deg = 71, .lon_min = 23, .lat_deg = 41, .lat_min = 53},
+            {.lon_deg = 80, .lon_min = 9, .lat_deg = 26, .lat_min = 0},
+            {.lon_deg = 84, .lon_min = 23, .lat_deg = 33, .lat_min = 46},
+            {.lon_deg = 76, .lon_min = 18, .lat_deg = 36, .lat_min = 51},
+            {.lon_deg = 94, .lon_min = 23, .lat_deg = 40, .lat_min = 24},
+            {.lon_deg = 91, .lon_min = 22, .lat_deg = 39, .lat_min = 42},
+            {.lon_deg = 83, .lon_min = 3, .lat_deg = 42, .lat_min = 20},
+            {.lon_deg = 88, .lon_min = 26, .lat_deg = 42, .lat_min = 35},
+            {.lon_deg = 92, .lon_min = 17, .lat_deg = 30, .lat_min = 0},
+            {.lon_deg = 73, .lon_min = 52, .lat_deg = 41, .lat_min = 9},
+            {.lon_deg = 78, .lon_min = 14, .lat_deg = 39, .lat_min = 37},
+            {.lon_deg = 93, .lon_min = 58, .lat_deg = 44, .lat_min = 19},
+            {.lon_deg = 95, .lon_min = 23, .lat_deg = 29, .lat_min = 45},
+            {.lon_deg = 111, .lon_min = 37, .lat_deg = 42, .lat_min = 39},
+            {.lon_deg = 74, .lon_min = 45, .lat_deg = 41, .lat_min = 48},
+            {.lon_deg = 89, .lon_min = 39, .lat_deg = 39, .lat_min = 49},
+            {.lon_deg = 155, .lon_min = 5, .lat_deg = 19, .lat_min = 44},
+            {.lon_deg = 86, .lon_min = 23, .lat_deg = 35, .lat_min = 51},
+            {.lon_deg = 111, .lon_min = 40, .lat_deg = 40, .lat_min = 14},
+            {.lon_deg = 68, .lon_min = 0, .lat_deg = 46, .lat_min = 52},
+            {.lon_deg = 106, .lon_min = 13, .lat_deg = 41, .lat_min = 54},
+            {.lon_deg = 96, .lon_min = 55, .lat_deg = 35, .lat_min = 20},
+            {.lon_deg = 67, .lon_min = 6, .lat_deg = 18, .lat_min = 23},
+            {.lon_deg = 110, .lon_min = 28, .lat_deg = 40, .lat_min = 11},
+            {.lon_deg = 100, .lon_min = 4, .lat_deg = 45, .lat_min = 44},
+            {.lon_deg = 98, .lon_min = 52, .lat_deg = 48, .lat_min = 7},
+            {.lon_deg = 91, .lon_min = 51, .lat_deg = 33, .lat_min = 56},
+            {.lon_deg = 80, .lon_min = 50, .lat_deg = 32, .lat_min = 41},
+            {.lon_deg = 77, .lon_min = 9, .lat_deg = 39, .lat_min = 5},
+            {.lon_deg = 120, .lon_min = 12, .lat_deg = 45, .lat_min = 0},
+    };
+
+    if (argument_count > 4) {
+        show_usage(argument_list.front());
         return 1;
     }
 
-    auto seed = 0.123456;
-    auto city_count = std::size_t{52};
-    auto trials = 3;
+    auto seed = kDefaultSeed;
+    auto city_count = kAllCities;
+    auto trials = kDefaultTrials;
 
-    if (argc >= 2) {
-        seed = std::stod(argv[1]);
+    if (argument_count >= 2) {
+        seed = std::stod(argument_list.subspan(1).front());
 
         if (seed <= 0.0 || seed >= 1.0) {
-            std::cerr
-                << "Seed must be greater than 0 and less than 1.\n";
+            std::cerr << "Seed must be greater than 0 and less than 1.\n";
             return 1;
         }
     }
 
-    if (argc >= 3) {
-        auto const parsed_city_count = std::stoi(argv[2]);
+    if (argument_count >= 3) {
+        const auto parsed_city_count =
+                std::stoi(argument_list.subspan(2).front());
 
-        if (parsed_city_count != 10
-            && parsed_city_count != 52) {
-            std::cerr
-                << "City count must be 10 or 52.\n";
+        if (!std::cmp_equal(parsed_city_count, kTenCities)
+            && !std::cmp_equal(parsed_city_count, kAllCities)) {
+            std::cerr << "City count must be " << kTenCities << " or "
+                      << kAllCities << ".\n";
             return 1;
         }
 
-        city_count =
-            static_cast<std::size_t>(parsed_city_count);
+        city_count = static_cast<std::size_t>(parsed_city_count);
     }
 
-    if (argc == 4) {
-        trials = std::stoi(argv[3]);
-
-        if (trials < 1) {
+    if (argument_count == 4) {
+        const int parsed_trials = std::stoi(argument_list.subspan(3).front());
+        if (parsed_trials < 1) {
             std::cerr << "Trials must be positive.\n";
             return 1;
         }
+        trials = static_cast<std::size_t>(parsed_trials);
     }
 
-    auto const active_coordinates =
-        std::vector<Coordinate>(
+    const auto active_coordinates = std::vector<Coordinate>(
             coordinates.begin(),
-            coordinates.begin()
-                + static_cast<std::ptrdiff_t>(city_count));
+            coordinates.begin() + static_cast<std::ptrdiff_t>(city_count));
 
-    auto const dist =
-        build_distance_matrix(active_coordinates);
+    const auto dist = build_distance_matrix(active_coordinates);
 
-    std::cout
-        << "Computed " << city_count
-        << "-city distance matrix.\n";
+    std::cout << "Computed " << city_count << "-city distance matrix.\n";
 
     auto best_cost = std::numeric_limits<int>::max();
     auto best_tour = std::vector<int>{};
 
-    for (auto t = 0; t < trials; ++t) {
-        auto rng = SeedRng{
-            seed + static_cast<double>(t) * 0.1234};
+    for (auto trial_index = std::size_t{0}; trial_index < trials; ++trial_index) {
+        const double trial_seed =
+                seed + (static_cast<double>(trial_index) * kSeedTrialOffset);
+        auto rng = SeedRng{trial_seed};
 
         auto tour = random_tour(city_count, rng);
         two_opt(tour, dist);
 
-        auto const cost = tour_cost(tour, dist);
+        const auto cost = tour_cost(tour, dist);
 
-        std::cout
-            << "Trial " << (t + 1) << " seed="
-            << std::fixed << std::setprecision(6)
-            << (seed + static_cast<double>(t) * 0.1234)
-            << " cost=" << cost << '\n';
+        std::cout << "Trial " << (trial_index + 1) << " seed=" << std::fixed
+                  << std::setprecision(kOutputPrecision) << trial_seed
+                  << " cost=" << cost << '\n';
 
         if (cost < best_cost) {
             best_cost = cost;
@@ -316,8 +348,7 @@ auto main(int argc, char* argv[]) -> int {
     }
 
     std::cout << "Best cost = " << best_cost << '\n';
-    std::cout
-        << "Best tour (1-based city numbers):\n";
+    std::cout << "Best tour (1-based city numbers):\n";
     print_tour(best_tour);
 
     return 0;

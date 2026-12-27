@@ -3,305 +3,356 @@
 
 //* Unlike the "C" command, the "l" command should not list polygons
 
-#include <iostream>
-#include <vector>
-#include <list>
-#include <string>
-#include <sstream>
-#include <cmath>
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <iostream>
 #include <limits>
+#include <list>
+#include <sstream>
+#include <string>
+#include <vector>
 
-struct Point {
-    double x{0.0};
-    double y{0.0};
-};
+namespace {
 
-struct Polygon {
-    std::list<Point> points{};
-};
+    struct Point {
+        double x{0.0};
+        double y{0.0};
+    };
 
-struct Scene {
-    std::vector<Polygon> polygons{};
-};
+    struct Polygon {
+        std::list<Point> points;
+    };
 
-auto distance(const Point& a, const Point& b) -> double {
-    auto dx = a.x - b.x;
-    auto dy = a.y - b.y;
-    return std::sqrt(dx * dx + dy * dy);
-}
+    struct Scene {
+        std::vector<Polygon> polygons;
+    };
 
-auto distance_to_segment(const Point& p, const Point& a, const Point& b) -> double {
-    auto abx = b.x - a.x;
-    auto aby = b.y - a.y;
-    auto apx = p.x - a.x;
-    auto apy = p.y - a.y;
-    auto ab2 = abx * abx + aby * aby;
-    if (ab2 == 0.0) {
-        return distance(p, a);
+    auto distance(const Point& from_point, const Point& to_point) -> double {
+        const double delta_x = from_point.x - to_point.x;
+        const double delta_y = from_point.y - to_point.y;
+        return std::sqrt((delta_x * delta_x) + (delta_y * delta_y));
     }
-    auto proj = (apx * abx + apy * aby) / ab2;
-    if (proj < 0.0) {
-        return distance(p, a);
-    }
-    if (proj > 1.0) {
-        return distance(p, b);
-    }
-    auto px = a.x + proj * abx;
-    auto py = a.y + proj * aby;
-    return distance(p, {px, py});
-}
 
-auto is_inside(const Point& p, const Polygon& poly) -> bool {
-    auto count = 0;
-    if (poly.points.empty()) {
-        return false;
+    auto distance_to_segment(
+            const Point& point, const Point& first, const Point& second)
+            -> double {
+        const double segment_x = second.x - first.x;
+        const double segment_y = second.y - first.y;
+        const double point_x = point.x - first.x;
+        const double point_y = point.y - first.y;
+        const double segment_squared =
+                (segment_x * segment_x) + (segment_y * segment_y);
+        if (segment_squared == 0.0) { return distance(point, first); }
+
+        const double projection = ((point_x * segment_x) + (point_y * segment_y))
+                / segment_squared;
+        if (projection < 0.0) { return distance(point, first); }
+        if (projection > 1.0) { return distance(point, second); }
+
+        const Point projected{
+                .x = first.x + (projection * segment_x),
+                .y = first.y + (projection * segment_y)};
+        return distance(point, projected);
     }
-    auto it = poly.points.begin();
-    auto prev = *it;
-    ++it;
-    for (; it != poly.points.end(); ++it) {
-        auto curr = *it;
-        if ((prev.y <= p.y && curr.y > p.y) || (prev.y > p.y && curr.y <= p.y)) {
-            auto denom = curr.y - prev.y;
-            if (denom != 0.0) {
-                auto xinters = prev.x + (p.y - prev.y) / denom * (curr.x - prev.x);
-                if (p.x < xinters) {
-                    ++count;
+
+    auto is_inside(const Point& point, const Polygon& polygon) -> bool {
+        if (polygon.points.empty()) { return false; }
+
+        int crossing_count = 0;
+        auto current = polygon.points.begin();
+        Point previous = *current;
+        ++current;
+
+        for (; current != polygon.points.end(); ++current) {
+            const Point& vertex = *current;
+            if ((previous.y <= point.y && vertex.y > point.y)
+                || (previous.y > point.y && vertex.y <= point.y)) {
+                const double denominator = vertex.y - previous.y;
+                if (denominator != 0.0) {
+                    const double crossing_x = previous.x
+                            + (((point.y - previous.y) / denominator)
+                               * (vertex.x - previous.x));
+                    if (point.x < crossing_x) { ++crossing_count; }
+                }
+            }
+            previous = vertex;
+        }
+
+        const Point& closing_vertex = *polygon.points.begin();
+        if ((previous.y <= point.y && closing_vertex.y > point.y)
+            || (previous.y > point.y && closing_vertex.y <= point.y)) {
+            const double denominator = closing_vertex.y - previous.y;
+            if (denominator != 0.0) {
+                const double crossing_x = previous.x
+                        + (((point.y - previous.y) / denominator)
+                           * (closing_vertex.x - previous.x));
+                if (point.x < crossing_x) { ++crossing_count; }
+            }
+        }
+
+        return crossing_count % 2 == 1;
+    }
+
+    auto distance_to_polygon(const Point& point, const Polygon& polygon)
+            -> double {
+        if (is_inside(point, polygon)) { return 0.0; }
+        if (polygon.points.empty()) {
+            return std::numeric_limits<double>::max();
+        }
+
+        double minimum_distance = std::numeric_limits<double>::max();
+        auto current = polygon.points.begin();
+        Point previous = *current;
+        ++current;
+        for (; current != polygon.points.end(); ++current) {
+            minimum_distance = std::min(
+                    minimum_distance,
+                    distance_to_segment(point, previous, *current));
+            previous = *current;
+        }
+        minimum_distance = std::min(
+                minimum_distance,
+                distance_to_segment(point, previous, *polygon.points.begin()));
+        return minimum_distance;
+    }
+
+    auto closest_polygon_index(const Scene& scene, const Point& point)
+            -> std::size_t {
+        std::size_t closest_index = 0;
+        double minimum_distance =
+                distance_to_polygon(point, scene.polygons.at(closest_index));
+        for (std::size_t index = 1; index < scene.polygons.size(); ++index) {
+            const double candidate_distance =
+                    distance_to_polygon(point, scene.polygons.at(index));
+            if (candidate_distance < minimum_distance) {
+                minimum_distance = candidate_distance;
+                closest_index = index;
+            }
+        }
+        return closest_index;
+    }
+
+    auto read_point(std::istringstream& input) -> Point {
+        Point point;
+        input >> point.x >> point.y;
+        return point;
+    }
+
+    auto command_help() -> void {
+        std::cout << "Commands:\n";
+        std::cout << "A n x1 y1 ... xn yn - add polygon\n";
+        std::cout << "D x1 y1 - delete closest polygon\n";
+        std::cout << "a x1 y1 - add point to closest polygon\n";
+        std::cout << "d x1 y1 - delete closest point\n";
+        std::cout << "F x1 y1 - find closest polygon\n";
+        std::cout << "f x1 y1 - find closest point\n";
+        std::cout << "L n - list polygons with n vertices\n";
+        std::cout << "L * - list all polygons\n";
+        std::cout << "C n - list polygons with n vertices and vertices\n";
+        std::cout << "C * - list all polygons and vertices\n";
+        std::cout << "l - list all vertices\n";
+        std::cout << "h - help\n";
+        std::cout << "q - quit\n";
+    }
+
+    auto command_add_polygon(Scene& scene, std::istringstream& input) -> void {
+        std::size_t vertex_count = 0;
+        input >> vertex_count;
+        Polygon polygon;
+        for (std::size_t index = 0; index < vertex_count; ++index) {
+            Point point;
+            input >> point.x >> point.y;
+            polygon.points.push_back(point);
+        }
+        scene.polygons.push_back(polygon);
+    }
+
+    auto command_delete_polygon(Scene& scene, std::istringstream& input) -> void {
+        if (scene.polygons.empty()) {
+            std::cout << "No polygons to delete.\n";
+            return;
+        }
+        const Point point = read_point(input);
+        const std::size_t closest_index = closest_polygon_index(scene, point);
+        if (scene.polygons.size() == 1) {
+            std::cout << "Warning: Deleting the only polygon.\n";
+        }
+        scene.polygons.erase(
+                scene.polygons.begin()
+                + static_cast<std::ptrdiff_t>(closest_index));
+    }
+
+    auto command_add_point(Scene& scene, std::istringstream& input) -> void {
+        if (scene.polygons.empty()) {
+            std::cout << "No polygons.\n";
+            return;
+        }
+        const Point point = read_point(input);
+        const std::size_t closest_index = closest_polygon_index(scene, point);
+        scene.polygons.at(closest_index).points.push_back(point);
+    }
+
+    auto command_delete_point(Scene& scene, std::istringstream& input) -> void {
+        const Point point = read_point(input);
+        double minimum_distance = std::numeric_limits<double>::max();
+        std::size_t polygon_index = 0;
+        std::list<Point>::iterator point_iterator;
+        bool found = false;
+
+        for (std::size_t index = 0; index < scene.polygons.size(); ++index) {
+            for (auto iterator = scene.polygons.at(index).points.begin();
+                 iterator != scene.polygons.at(index).points.end();
+                 ++iterator) {
+                const double candidate_distance = distance(point, *iterator);
+                if (candidate_distance < minimum_distance) {
+                    minimum_distance = candidate_distance;
+                    polygon_index = index;
+                    point_iterator = iterator;
+                    found = true;
                 }
             }
         }
-        prev = curr;
+
+        if (!found) {
+            std::cout << "No points.\n";
+            return;
+        }
+
+        scene.polygons.at(polygon_index).points.erase(point_iterator);
+        if (scene.polygons.at(polygon_index).points.size() < 3) {
+            scene.polygons.erase(
+                    scene.polygons.begin()
+                    + static_cast<std::ptrdiff_t>(polygon_index));
+        }
     }
-    // close the polygon
-    auto curr = *poly.points.begin();
-    if ((prev.y <= p.y && curr.y > p.y) || (prev.y > p.y && curr.y <= p.y)) {
-        auto denom = curr.y - prev.y;
-        if (denom != 0.0) {
-            auto xinters = prev.x + (p.y - prev.y) / denom * (curr.x - prev.x);
-            if (p.x < xinters) {
-                ++count;
+
+    auto command_find_polygon(const Scene& scene, std::istringstream& input)
+            -> void {
+        if (scene.polygons.empty()) {
+            std::cout << "No polygons.\n";
+            return;
+        }
+        const Point point = read_point(input);
+        const std::size_t closest_index = closest_polygon_index(scene, point);
+        const double minimum_distance =
+                distance_to_polygon(point, scene.polygons.at(closest_index));
+        std::cout << "Closest polygon: " << closest_index << " at distance "
+                  << minimum_distance << "\n";
+    }
+
+    auto command_find_point(const Scene& scene, std::istringstream& input)
+            -> void {
+        const Point point = read_point(input);
+        double minimum_distance = std::numeric_limits<double>::max();
+        Point closest_point{.x = 0.0, .y = 0.0};
+        bool found = false;
+
+        for (const Polygon& polygon : scene.polygons) {
+            for (const Point& vertex : polygon.points) {
+                const double candidate_distance = distance(point, vertex);
+                if (candidate_distance < minimum_distance) {
+                    minimum_distance = candidate_distance;
+                    closest_point = vertex;
+                    found = true;
+                }
+            }
+        }
+
+        if (!found) {
+            std::cout << "No points.\n";
+            return;
+        }
+        std::cout << "Closest point: (" << closest_point.x << ", "
+                  << closest_point.y << ") at distance " << minimum_distance
+                  << "\n";
+    }
+
+    auto parse_vertex_count(std::istringstream& input) -> std::size_t {
+        std::string argument;
+        input >> argument;
+        if (argument.empty() || argument == "*") {
+            return std::numeric_limits<std::size_t>::max();
+        }
+        try {
+            const int count = std::stoi(argument);
+            if (count < 0) { return std::numeric_limits<std::size_t>::max(); }
+            return static_cast<std::size_t>(count);
+        }
+        catch (...) {
+            return std::numeric_limits<std::size_t>::max();
+        }
+    }
+
+    auto command_list_polygons(
+            const Scene& scene, std::istringstream& input, bool with_vertices)
+            -> void {
+        const std::size_t requested_count = parse_vertex_count(input);
+        const bool list_all =
+                requested_count == std::numeric_limits<std::size_t>::max();
+
+        for (std::size_t index = 0; index < scene.polygons.size(); ++index) {
+            const Polygon& polygon = scene.polygons.at(index);
+            if (!list_all && polygon.points.size() != requested_count) {
+                continue;
+            }
+            if (with_vertices) {
+                std::cout << "Polygon " << index << ":\n";
+                for (const Point& vertex : polygon.points) {
+                    std::cout << "  (" << vertex.x << ", " << vertex.y << ")\n";
+                }
+            }
+            else {
+                std::cout << "Polygon " << index << ": "
+                          << polygon.points.size() << " vertices\n";
             }
         }
     }
-    return count % 2 == 1;
-}
 
-auto distance_to_polygon(const Point& p, const Polygon& poly) -> double {
-    if (is_inside(p, poly)) {
-        return 0.0;
+    auto command_list_vertices(const Scene& scene) -> void {
+        for (const Polygon& polygon : scene.polygons) {
+            for (const Point& vertex : polygon.points) {
+                std::cout << "(" << vertex.x << ", " << vertex.y << ")\n";
+            }
+        }
     }
-    auto min_dist = std::numeric_limits<double>::max();
-    if (poly.points.empty()) {
-        return min_dist;
+
+    auto dispatch_command(
+            Scene& scene, const std::string& command, std::istringstream& input)
+            -> bool {
+        if (command == "q") { return false; }
+        if (command == "h") { command_help(); }
+        else if (command == "A") { command_add_polygon(scene, input); }
+        else if (command == "D") { command_delete_polygon(scene, input); }
+        else if (command == "a") { command_add_point(scene, input); }
+        else if (command == "d") { command_delete_point(scene, input); }
+        else if (command == "F") { command_find_polygon(scene, input); }
+        else if (command == "f") { command_find_point(scene, input); }
+        else if (command == "L") { command_list_polygons(scene, input, false); }
+        else if (command == "C") { command_list_polygons(scene, input, true); }
+        else if (command == "l") { command_list_vertices(scene); }
+        else { std::cout << "Invalid command. Type h for help.\n"; }
+        return true;
     }
-    auto it = poly.points.begin();
-    auto prev = *it;
-    ++it;
-    for (; it != poly.points.end(); ++it) {
-        min_dist = std::min(min_dist, distance_to_segment(p, prev, *it));
-        prev = *it;
-    }
-    // close the polygon
-    min_dist = std::min(min_dist, distance_to_segment(p, prev, *poly.points.begin()));
-    return min_dist;
-}
+
+} // namespace
 
 auto main() -> int {
-    Scene scene{};
-    Polygon rect{};
-    rect.points = {{0.0, 0.0}, {100.0, 0.0}, {100.0, 100.0}, {0.0, 100.0}};
-    scene.polygons.push_back(rect);
+    Scene scene;
+    Polygon rectangle;
+    rectangle.points = {
+            {.x = 0.0, .y = 0.0},
+            {.x = 100.0, .y = 0.0},
+            {.x = 100.0, .y = 100.0},
+            {.x = 0.0, .y = 100.0}};
+    scene.polygons.push_back(rectangle);
 
-    auto line = std::string{};
+    std::string line;
     while (std::getline(std::cin, line)) {
-        auto iss = std::istringstream{line};
-        auto cmd = std::string{};
-        iss >> cmd;
-        if (cmd == "q") {
-            break;
-        } else if (cmd == "h") {
-            std::cout << "Commands:\n";
-            std::cout << "A n x1 y1 ... xn yn - add polygon\n";
-            std::cout << "D x1 y1 - delete closest polygon\n";
-            std::cout << "a x1 y1 - add point to closest polygon\n";
-            std::cout << "d x1 y1 - delete closest point\n";
-            std::cout << "F x1 y1 - find closest polygon\n";
-            std::cout << "f x1 y1 - find closest point\n";
-            std::cout << "L n - list polygons with n vertices\n";
-            std::cout << "L * - list all polygons\n";
-            std::cout << "C n - list polygons with n vertices and vertices\n";
-            std::cout << "C * - list all polygons and vertices\n";
-            std::cout << "l - list all vertices\n";
-            std::cout << "h - help\n";
-            std::cout << "q - quit\n";
-        } else if (cmd == "A") {
-            auto n = 0;
-            iss >> n;
-            auto poly = Polygon{};
-            for (auto i = 0; i < n; ++i) {
-                auto x = 0.0;
-                auto y = 0.0;
-                iss >> x >> y;
-                poly.points.push_back({x, y});
-            }
-            scene.polygons.push_back(poly);
-        } else if (cmd == "D") {
-            auto x = 0.0;
-            auto y = 0.0;
-            iss >> x >> y;
-            auto p = Point{x, y};
-            if (scene.polygons.empty()) {
-                std::cout << "No polygons to delete.\n";
-                continue;
-            }
-            auto closest_idx = size_t{0};
-            auto min_dist = distance_to_polygon(p, scene.polygons[0]);
-            for (auto i = size_t{1}; i < scene.polygons.size(); ++i) {
-                auto d = distance_to_polygon(p, scene.polygons[i]);
-                if (d < min_dist) {
-                    min_dist = d;
-                    closest_idx = i;
-                }
-            }
-            if (scene.polygons.size() == 1) {
-                std::cout << "Warning: Deleting the only polygon.\n";
-            }
-            scene.polygons.erase(scene.polygons.begin() + static_cast<std::ptrdiff_t>(closest_idx));
-        } else if (cmd == "a") {
-            auto x = 0.0;
-            auto y = 0.0;
-            iss >> x >> y;
-            auto p = Point{x, y};
-            if (scene.polygons.empty()) {
-                std::cout << "No polygons.\n";
-                continue;
-            }
-            auto closest_idx = size_t{0};
-            auto min_dist = distance_to_polygon(p, scene.polygons[0]);
-            for (auto i = size_t{1}; i < scene.polygons.size(); ++i) {
-                auto d = distance_to_polygon(p, scene.polygons[i]);
-                if (d < min_dist) {
-                    min_dist = d;
-                    closest_idx = i;
-                }
-            }
-            scene.polygons[closest_idx].points.push_back(p);
-        } else if (cmd == "d") {
-            auto x = 0.0;
-            auto y = 0.0;
-            iss >> x >> y;
-            auto p = Point{x, y};
-            auto min_dist = std::numeric_limits<double>::max();
-            auto poly_idx = size_t{0};
-            auto point_it = scene.polygons[0].points.begin();
-            auto found = false;
-            for (auto i = size_t{0}; i < scene.polygons.size(); ++i) {
-                for (auto it = scene.polygons[i].points.begin(); it != scene.polygons[i].points.end(); ++it) {
-                    auto d = distance(p, *it);
-                    if (d < min_dist) {
-                        min_dist = d;
-                        poly_idx = i;
-                        point_it = it;
-                        found = true;
-                    }
-                }
-            }
-            if (!found) {
-                std::cout << "No points.\n";
-                continue;
-            }
-            scene.polygons[poly_idx].points.erase(point_it);
-            if (scene.polygons[poly_idx].points.size() < 3) {
-                scene.polygons.erase(scene.polygons.begin() + static_cast<std::ptrdiff_t>(poly_idx));
-            }
-        } else if (cmd == "F") {
-            auto x = 0.0;
-            auto y = 0.0;
-            iss >> x >> y;
-            auto p = Point{x, y};
-            if (scene.polygons.empty()) {
-                std::cout << "No polygons.\n";
-                continue;
-            }
-            auto closest_idx = size_t{0};
-            auto min_dist = distance_to_polygon(p, scene.polygons[0]);
-            for (auto i = size_t{1}; i < scene.polygons.size(); ++i) {
-                auto d = distance_to_polygon(p, scene.polygons[i]);
-                if (d < min_dist) {
-                    min_dist = d;
-                    closest_idx = i;
-                }
-            }
-            std::cout << "Closest polygon: " << closest_idx << " at distance " << min_dist << "\n";
-        } else if (cmd == "f") {
-            auto x = 0.0;
-            auto y = 0.0;
-            iss >> x >> y;
-            auto p = Point{x, y};
-            auto min_dist = std::numeric_limits<double>::max();
-            auto closest_pt = Point{0.0, 0.0};
-            auto found = false;
-            for (const auto& poly : scene.polygons) {
-                for (const auto& pt : poly.points) {
-                    auto d = distance(p, pt);
-                    if (d < min_dist) {
-                        min_dist = d;
-                        closest_pt = pt;
-                        found = true;
-                    }
-                }
-            }
-            if (!found) {
-                std::cout << "No points.\n";
-            } else {
-                std::cout << "Closest point: (" << closest_pt.x << ", " << closest_pt.y << ") at distance " << min_dist << "\n";
-            }
-        } else if (cmd == "L") {
-            auto arg = std::string{};
-            iss >> arg;
-            if (arg == "*") {
-                for (auto i = size_t{0}; i < scene.polygons.size(); ++i) {
-                    std::cout << "Polygon " << i << ": " << scene.polygons[i].points.size() << " vertices\n";
-                }
-            } else {
-                auto n = std::stoi(arg);
-                for (auto i = size_t{0}; i < scene.polygons.size(); ++i) {
-                    if (static_cast<int>(scene.polygons[i].points.size()) == n) {
-                        std::cout << "Polygon " << i << ": " << n << " vertices\n";
-                    }
-                }
-            }
-        } else if (cmd == "C") {
-            auto arg = std::string{};
-            iss >> arg;
-            if (arg == "*") {
-                for (auto i = size_t{0}; i < scene.polygons.size(); ++i) {
-                    std::cout << "Polygon " << i << ":\n";
-                    for (const auto& pt : scene.polygons[i].points) {
-                        std::cout << "  (" << pt.x << ", " << pt.y << ")\n";
-                    }
-                }
-            } else {
-                auto n = std::stoi(arg);
-                for (auto i = size_t{0}; i < scene.polygons.size(); ++i) {
-                    if (static_cast<int>(scene.polygons[i].points.size()) == n) {
-                        std::cout << "Polygon " << i << ":\n";
-                        for (const auto& pt : scene.polygons[i].points) {
-                            std::cout << "  (" << pt.x << ", " << pt.y << ")\n";
-                        }
-                    }
-                }
-            }
-        } else if (cmd == "l") {
-            for (const auto& poly : scene.polygons) {
-                for (const auto& pt : poly.points) {
-                    std::cout << "(" << pt.x << ", " << pt.y << ")\n";
-                }
-            }
-        } else {
-            std::cout << "Invalid command. Type h for help.\n";
-        }
+        std::istringstream input{line};
+        std::string command;
+        input >> command;
+        if (!dispatch_command(scene, command, input)) { break; }
     }
     return 0;
 }
