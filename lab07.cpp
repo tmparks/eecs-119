@@ -81,7 +81,8 @@ namespace lab07 { namespace {
             const int usable_columns =
                     std::min(data.column_count, static_cast<int>(line.size()));
             for (int column = 0; column < usable_columns; ++column) {
-                data.picture.at(row).at(column) = (line.at(column) == '*' ? 1 : 0);
+                data.picture.at(row).at(column) =
+                        (line.at(column) == '*' ? 1 : 0);
             }
         }
     }
@@ -154,7 +155,9 @@ namespace lab07 { namespace {
             std::queue<std::pair<int, int>>& pending) -> void {
         for (int row = 0; row < data.row_count; ++row) {
             for (int column = 0; column < data.column_count; ++column) {
-                if (data.picture.at(row).at(column) != region_code) { continue; }
+                if (data.picture.at(row).at(column) != region_code) {
+                    continue;
+                }
                 for (const auto [neighbor_row, neighbor_column] :
                      neighbors(row, column)) {
                     if (!in_bounds(data, neighbor_row, neighbor_column)) {

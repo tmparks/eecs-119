@@ -223,23 +223,56 @@ auto main(int argument_count, char* arguments[]) -> int {
     const std::span<char*> argument_list{
             arguments, static_cast<std::size_t>(argument_count)};
     const auto coordinates = std::vector<Coordinate>{
-            {.lon_deg=74, .lon_min=1, .lat_deg=40, .lat_min=47},   {.lon_deg=75, .lon_min=55, .lat_deg=42, .lat_min=6},   {.lon_deg=80, .lon_min=0, .lat_deg=40, .lat_min=27},
-            {.lon_deg=75, .lon_min=15, .lat_deg=41, .lat_min=34},  {.lon_deg=82, .lon_min=33, .lat_deg=35, .lat_min=36},  {.lon_deg=74, .lon_min=39, .lat_deg=40, .lat_min=21},
-            {.lon_deg=122, .lon_min=54, .lat_deg=47, .lat_min=2},  {.lon_deg=81, .lon_min=31, .lat_deg=41, .lat_min=5},   {.lon_deg=122, .lon_min=10, .lat_deg=37, .lat_min=26},
-            {.lon_deg=78, .lon_min=38, .lat_deg=35, .lat_min=47},  {.lon_deg=75, .lon_min=32, .lat_deg=39, .lat_min=9},   {.lon_deg=73, .lon_min=56, .lat_deg=42, .lat_min=49},
-            {.lon_deg=111, .lon_min=56, .lat_deg=33, .lat_min=26}, {.lon_deg=131, .lon_min=42, .lat_deg=55, .lat_min=22}, {.lon_deg=86, .lon_min=18, .lat_deg=32, .lat_min=21},
-            {.lon_deg=83, .lon_min=19, .lat_deg=36, .lat_min=51},  {.lon_deg=77, .lon_min=6, .lat_deg=38, .lat_min=53},   {.lon_deg=98, .lon_min=29, .lat_deg=29, .lat_min=25},
-            {.lon_deg=104, .lon_min=59, .lat_deg=39, .lat_min=45}, {.lon_deg=121, .lon_min=30, .lat_deg=38, .lat_min=35}, {.lon_deg=71, .lon_min=23, .lat_deg=41, .lat_min=53},
-            {.lon_deg=80, .lon_min=9, .lat_deg=26, .lat_min=0},    {.lon_deg=84, .lon_min=23, .lat_deg=33, .lat_min=46},  {.lon_deg=76, .lon_min=18, .lat_deg=36, .lat_min=51},
-            {.lon_deg=94, .lon_min=23, .lat_deg=40, .lat_min=24},  {.lon_deg=91, .lon_min=22, .lat_deg=39, .lat_min=42},  {.lon_deg=83, .lon_min=3, .lat_deg=42, .lat_min=20},
-            {.lon_deg=88, .lon_min=26, .lat_deg=42, .lat_min=35},  {.lon_deg=92, .lon_min=17, .lat_deg=30, .lat_min=0},   {.lon_deg=73, .lon_min=52, .lat_deg=41, .lat_min=9},
-            {.lon_deg=78, .lon_min=14, .lat_deg=39, .lat_min=37},  {.lon_deg=93, .lon_min=58, .lat_deg=44, .lat_min=19},  {.lon_deg=95, .lon_min=23, .lat_deg=29, .lat_min=45},
-            {.lon_deg=111, .lon_min=37, .lat_deg=42, .lat_min=39}, {.lon_deg=74, .lon_min=45, .lat_deg=41, .lat_min=48},  {.lon_deg=89, .lon_min=39, .lat_deg=39, .lat_min=49},
-            {.lon_deg=155, .lon_min=5, .lat_deg=19, .lat_min=44},  {.lon_deg=86, .lon_min=23, .lat_deg=35, .lat_min=51},  {.lon_deg=111, .lon_min=40, .lat_deg=40, .lat_min=14},
-            {.lon_deg=68, .lon_min=0, .lat_deg=46, .lat_min=52},   {.lon_deg=106, .lon_min=13, .lat_deg=41, .lat_min=54}, {.lon_deg=96, .lon_min=55, .lat_deg=35, .lat_min=20},
-            {.lon_deg=67, .lon_min=6, .lat_deg=18, .lat_min=23},   {.lon_deg=110, .lon_min=28, .lat_deg=40, .lat_min=11}, {.lon_deg=100, .lon_min=4, .lat_deg=45, .lat_min=44},
-            {.lon_deg=98, .lon_min=52, .lat_deg=48, .lat_min=7},   {.lon_deg=91, .lon_min=51, .lat_deg=33, .lat_min=56},  {.lon_deg=80, .lon_min=50, .lat_deg=32, .lat_min=41},
-            {.lon_deg=77, .lon_min=9, .lat_deg=39, .lat_min=5},    {.lon_deg=120, .lon_min=12, .lat_deg=45, .lat_min=0},
+            {.lon_deg = 74, .lon_min = 1, .lat_deg = 40, .lat_min = 47},
+            {.lon_deg = 75, .lon_min = 55, .lat_deg = 42, .lat_min = 6},
+            {.lon_deg = 80, .lon_min = 0, .lat_deg = 40, .lat_min = 27},
+            {.lon_deg = 75, .lon_min = 15, .lat_deg = 41, .lat_min = 34},
+            {.lon_deg = 82, .lon_min = 33, .lat_deg = 35, .lat_min = 36},
+            {.lon_deg = 74, .lon_min = 39, .lat_deg = 40, .lat_min = 21},
+            {.lon_deg = 122, .lon_min = 54, .lat_deg = 47, .lat_min = 2},
+            {.lon_deg = 81, .lon_min = 31, .lat_deg = 41, .lat_min = 5},
+            {.lon_deg = 122, .lon_min = 10, .lat_deg = 37, .lat_min = 26},
+            {.lon_deg = 78, .lon_min = 38, .lat_deg = 35, .lat_min = 47},
+            {.lon_deg = 75, .lon_min = 32, .lat_deg = 39, .lat_min = 9},
+            {.lon_deg = 73, .lon_min = 56, .lat_deg = 42, .lat_min = 49},
+            {.lon_deg = 111, .lon_min = 56, .lat_deg = 33, .lat_min = 26},
+            {.lon_deg = 131, .lon_min = 42, .lat_deg = 55, .lat_min = 22},
+            {.lon_deg = 86, .lon_min = 18, .lat_deg = 32, .lat_min = 21},
+            {.lon_deg = 83, .lon_min = 19, .lat_deg = 36, .lat_min = 51},
+            {.lon_deg = 77, .lon_min = 6, .lat_deg = 38, .lat_min = 53},
+            {.lon_deg = 98, .lon_min = 29, .lat_deg = 29, .lat_min = 25},
+            {.lon_deg = 104, .lon_min = 59, .lat_deg = 39, .lat_min = 45},
+            {.lon_deg = 121, .lon_min = 30, .lat_deg = 38, .lat_min = 35},
+            {.lon_deg = 71, .lon_min = 23, .lat_deg = 41, .lat_min = 53},
+            {.lon_deg = 80, .lon_min = 9, .lat_deg = 26, .lat_min = 0},
+            {.lon_deg = 84, .lon_min = 23, .lat_deg = 33, .lat_min = 46},
+            {.lon_deg = 76, .lon_min = 18, .lat_deg = 36, .lat_min = 51},
+            {.lon_deg = 94, .lon_min = 23, .lat_deg = 40, .lat_min = 24},
+            {.lon_deg = 91, .lon_min = 22, .lat_deg = 39, .lat_min = 42},
+            {.lon_deg = 83, .lon_min = 3, .lat_deg = 42, .lat_min = 20},
+            {.lon_deg = 88, .lon_min = 26, .lat_deg = 42, .lat_min = 35},
+            {.lon_deg = 92, .lon_min = 17, .lat_deg = 30, .lat_min = 0},
+            {.lon_deg = 73, .lon_min = 52, .lat_deg = 41, .lat_min = 9},
+            {.lon_deg = 78, .lon_min = 14, .lat_deg = 39, .lat_min = 37},
+            {.lon_deg = 93, .lon_min = 58, .lat_deg = 44, .lat_min = 19},
+            {.lon_deg = 95, .lon_min = 23, .lat_deg = 29, .lat_min = 45},
+            {.lon_deg = 111, .lon_min = 37, .lat_deg = 42, .lat_min = 39},
+            {.lon_deg = 74, .lon_min = 45, .lat_deg = 41, .lat_min = 48},
+            {.lon_deg = 89, .lon_min = 39, .lat_deg = 39, .lat_min = 49},
+            {.lon_deg = 155, .lon_min = 5, .lat_deg = 19, .lat_min = 44},
+            {.lon_deg = 86, .lon_min = 23, .lat_deg = 35, .lat_min = 51},
+            {.lon_deg = 111, .lon_min = 40, .lat_deg = 40, .lat_min = 14},
+            {.lon_deg = 68, .lon_min = 0, .lat_deg = 46, .lat_min = 52},
+            {.lon_deg = 106, .lon_min = 13, .lat_deg = 41, .lat_min = 54},
+            {.lon_deg = 96, .lon_min = 55, .lat_deg = 35, .lat_min = 20},
+            {.lon_deg = 67, .lon_min = 6, .lat_deg = 18, .lat_min = 23},
+            {.lon_deg = 110, .lon_min = 28, .lat_deg = 40, .lat_min = 11},
+            {.lon_deg = 100, .lon_min = 4, .lat_deg = 45, .lat_min = 44},
+            {.lon_deg = 98, .lon_min = 52, .lat_deg = 48, .lat_min = 7},
+            {.lon_deg = 91, .lon_min = 51, .lat_deg = 33, .lat_min = 56},
+            {.lon_deg = 80, .lon_min = 50, .lat_deg = 32, .lat_min = 41},
+            {.lon_deg = 77, .lon_min = 9, .lat_deg = 39, .lat_min = 5},
+            {.lon_deg = 120, .lon_min = 12, .lat_deg = 45, .lat_min = 0},
     };
 
     if (argument_count > 4) {
@@ -261,7 +294,8 @@ auto main(int argument_count, char* arguments[]) -> int {
     }
 
     if (argument_count >= 3) {
-        const auto parsed_city_count = std::stoi(argument_list.subspan(2).front());
+        const auto parsed_city_count =
+                std::stoi(argument_list.subspan(2).front());
 
         if (!std::cmp_equal(parsed_city_count, kTenCities)
             && !std::cmp_equal(parsed_city_count, kAllCities)) {
